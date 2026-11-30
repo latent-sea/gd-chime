@@ -243,8 +243,8 @@ func probe() -> RefCounted:
 	return null
 
 
-## The description's tree is broken, each fault said out loud already: the
-## app stands empty, and nothing more unless whoever stands in says - the
-## demos' main loop quits (application.gd). An app never quits the game.
-func broken(_faults: Array) -> void:
-	pass
+## Told each app whose tree is broken, and its faults: what the game shows in its places (none, unless the game says).
+static var when_broken: Callable = func(_app: Control, _faults: Array) -> void: pass
+## The tree broken, each fault said already: the app stands empty but for when_broken's. An app never quits the game.
+func broken(faults: Array) -> void:
+	when_broken.call(self, faults)
