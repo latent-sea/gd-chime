@@ -33,6 +33,11 @@ extends RefCounted
 ##
 ## Only the pieces it built join late; whatever is not drawn - the models,
 ## the driver and the rest beside the app - enters with the app.
+##
+## THE APP HOLDS IT ALONE, and lets go of it once it is finished or dropped
+## (chime_app.gd, finish_building); the frames it waits on hold it weakly. A
+## wait on a frame never keeps it, and never comes back to it gone, which the
+## engine says as a SCRIPT ERROR (an app wanted while it was still being built).
 
 const Flex := preload("components/primitives/flex.gd")
 const Grid := preload("components/primitives/grid.gd")
@@ -58,7 +63,11 @@ func _init(app: Node, canvas: Node, ui: RefCounted, budget_msec: float) -> void:
 	for piece: Node in canvas.get_children():
 		if piece is Control:
 			_taken_off(canvas, piece, sizes)
-	_over_frames(app, budget_msec)
+	# nothing taken off to join: the app started now
+	if _joins.is_empty():
+		_begin()
+	else:
+		_over_frames(weakref(self), app.get_tree(), budget_msec)
 
 
 ## Whether it has all joined and the app has been started.
@@ -84,19 +93,30 @@ func drop() -> void:
 	_at = _joins.size()
 
 
-## The parts joined a frame at a time, from the next frame on, then the app started; nothing more once dropped.
-func _over_frames(app: Node, budget_msec: float) -> void:
-	var tree := app.get_tree()
-	# a frame at a time: parts joined in order until the frame's share is spent
-	while _at < _joins.size():
+## Each frame from the next on, a share of `held`'s parts joined, until all have or the app has let go of it.
+static func _over_frames(held: WeakRef, tree: SceneTree, budget_msec: float) -> void:
+	var joined := false
+	# a frame at a time, while it is held and has parts to join
+	while not joined:
 		await tree.process_frame
-		var began := Time.get_ticks_usec()
-		# each part in turn while the share lasts
-		while _at < _joins.size() and Time.get_ticks_usec() - began < budget_msec * 1000.0:
-			_join(_joins[_at])
-			_at += 1
+		var builder: Variant = held.get_ref()
+		joined = builder == null or builder._joined_a_share(budget_msec)
+		builder = null
+
+
+## The next parts joined in order until `budget_msec` is spent; all joined, the app started, unless it was dropped.
+## Whether all have joined.
+func _joined_a_share(budget_msec: float) -> bool:
+	var began := Time.get_ticks_usec()
+	# each part in turn while the share lasts
+	while _at < _joins.size() and Time.get_ticks_usec() - began < budget_msec * 1000.0:
+		_join(_joins[_at])
+		_at += 1
+	if _at < _joins.size():
+		return false
 	if not _dropped:
 		_begin()
+	return true
 
 
 ## The app started, once.
