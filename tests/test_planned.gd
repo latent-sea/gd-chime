@@ -4,7 +4,8 @@ extends SceneTree
 ## stands at the plan's rect, its words at the plan's type size, and back
 ## at its kind's where the plan leaves it; asked again when the room moves;
 ## where all of it is taller than the room, the bar's room is set aside and
-## the plan asked in what is left, the bar shown, and the pieces moved up
+## the plan asked in what is left, the bar shown, holding a finger on it as
+## its own (touch.gd HOLDS: its thumb is never panned), and the pieces moved up
 ## as it scrolls by an arrow's step or a wheel's, each drawn again where it
 ## now stands and the plan not asked again (it moved nothing the plan stands
 ## on: the optimisation review, 26 Nov); where it then fits, no bar
@@ -33,6 +34,7 @@ const Verdict := preload("res://tests/verdict.gd")
 const Themes := preload("res://addons/gd_chime/theme.gd")
 const Desc := preload("res://addons/gd_chime/components/primitives/desc.gd")
 const Planned := preload("res://addons/gd_chime/planned.gd")
+const Touch := preload("res://addons/gd_chime/touch.gd")
 
 ## The look's bar and step (theme_placeholders.gd).
 const BAR := 24.0
@@ -114,6 +116,7 @@ func _taller_than_the_room_it_scrolls_with_the_bar_s_room_set_aside() -> void:
 	var down: ScrollBar = planned.bars()[0]
 	_verdict.check(_asked.has(Vector2(600 - BAR, 300)) and two.size.x == 600 - BAR, "400 high in 300, the plan asked again 24 narrower, for the bar's room: %s; laid %s" % [_asked, two.size])
 	_verdict.check(down.visible and down.get_rect() == Rect2(600 - BAR, 0, BAR, 300), "the bar shows down the right, 24 thick, the room's height: %s" % down.get_rect())
+	_verdict.check(planned.bars().all(func(bar: ScrollBar) -> bool: return bar.is_in_group(Touch.HOLDS)), "and each bar holds a finger on it as its own, so its thumb drags alone and is never panned")
 	var drawn: Array[Node] = planned.get_children(true)
 	_verdict.check(drawn.find(planned.bars()[0]) > drawn.find(two) and drawn.find(planned.bars()[1]) > drawn.find(two) and not drawn.back().visible,
 		"and both bars are drawn after every piece, over any piece scrolled into their room; the corner, after them, shows only where both do: %s"

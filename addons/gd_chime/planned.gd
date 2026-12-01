@@ -25,14 +25,12 @@ const PLANNED := &"gd_chime_planned"
 ## AS IT IS SCROLLED (its pieces placed again and drawn again where they now stand), THE LAST PLAN STANDS where nothing
 ## it read, no piece's least room, its size, its scale nor the look has moved.
 ##
-## WHAT DOES NOT FIT SCROLLS, WITH A BAR AND ITS ARROWS SHOWN. Where all of
-## it is longer than the room on an axis, the bar's thickness (the look's
-## `bar`) is set aside on that axis and the plan asked again in what is
-## left, at most once for each axis; a bar set aside that the plan no
-## longer needs gives its room back and is not shown. A bar is drawn over
-## the pieces, so a piece scrolled into its room never hides it, and so is
-## the square where both meet (planned_bars.gd). The arrows step by
-## the look's `step`; a wheel steps the same, and a finger pans it (touch.gd).
+## WHAT DOES NOT FIT SCROLLS, WITH A BAR AND ITS ARROWS SHOWN. Where all of it is longer than the room on an axis,
+## the bar's thickness (the look's `bar`) is set aside on that axis and the plan asked again in what is left, at most
+## once for each axis; a bar set aside that the plan no longer needs gives its room back and is not shown. A bar is
+## drawn over the pieces, so a piece scrolled into its room never hides it, and so is the square where both meet
+## (planned_bars.gd). The arrows step by the look's `step`; a wheel steps the same, and a finger pans it (touch.gd).
+## A FINGER ON A BAR IS THE BAR'S (touch.gd HOLDS): its thumb drags alone, never panned, so a list let go stays there.
 ##
 ## ITS LEAST IS WHAT IT IS BUILT WITH, nothing unless a height of its own
 ## is given - a bar's: it takes the room it is given and never asks for
@@ -80,6 +78,7 @@ func _init(ui: RefCounted, plan: Callable, look: StringName, least: Vector2) -> 
 		# filling the rect it is fitted in, never shrunk to the engine's least
 		bar.size_flags_horizontal = Control.SIZE_FILL
 		bar.size_flags_vertical = Control.SIZE_FILL
+		bar.add_to_group(Touch.HOLDS)
 		add_child(bar, false, Node.INTERNAL_MODE_BACK)
 	add_child(_corner, false, Node.INTERNAL_MODE_BACK)
 	_down.value_changed.connect(_scrolled)
