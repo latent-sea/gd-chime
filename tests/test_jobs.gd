@@ -68,6 +68,19 @@ class Tally extends RefCounted:
 		_lock.unlock()
 
 
+## The order pieces of work finished in, as each worker finishes: the answers
+## arrive later, a frame's worth at a time, in the order the jobs started.
+## Guarded, because the workers write it together.
+class Finished extends RefCounted:
+	var _lock := Mutex.new()
+	var order: Array = []
+
+	func done(key: Variant) -> void:
+		_lock.lock()
+		order.append(key)
+		_lock.unlock()
+
+
 ## Holds the main thread for this long every frame, to drive the budget over.
 class Burner extends Node:
 	var ms := 0
@@ -100,6 +113,13 @@ func _hold_then(ms: int, value: Variant) -> Variant:
 	# a busy loop on the worker, so the core is genuinely taken
 	while Time.get_ticks_msec() < until:
 		pass
+	return value
+
+
+## Work that holds a core, notes on its worker that it has finished, then answers.
+func _hold_then_noted(ms: int, value: Variant, key: Variant, finished: Finished) -> Variant:
+	_hold_then(ms, null)
+	finished.done(key)
 	return value
 
 
@@ -174,9 +194,10 @@ func _answers_land_by_key_whatever_order_the_threads_finished() -> void:
 	var made := _made(6, 0, false)
 	var pool: Jobs = made["pool"]
 	var catcher := Catcher.new()
-	# six jobs, the first holding longest, so the first submitted lands last
+	var finished := Finished.new()
+	# six jobs, the first holding longest, so the first submitted finishes last
 	for key: int in range(6):
-		pool.submit(_hold_then.bind((6 - key) * 30, key * key), catcher.take.bind(key))
+		pool.submit(_hold_then_noted.bind((6 - key) * 30, key * key, key, finished), catcher.take.bind(key))
 	await _until(func() -> bool: return catcher.order.size() >= 6)
 
 	var all_own := true
@@ -184,7 +205,7 @@ func _answers_land_by_key_whatever_order_the_threads_finished() -> void:
 	for key: int in range(6):
 		all_own = all_own and catcher.results[key] == key * key
 	_verdict.check(all_own, "every result arrived under its own key")
-	_verdict.check(catcher.order != [0, 1, 2, 3, 4, 5], "and the threads did not finish in submission order, or this proves nothing")
+	_verdict.check(finished.order.size() == 6 and finished.order != [0, 1, 2, 3, 4, 5], "and the threads did not finish in submission order, or this proves nothing: they finished %s" % [finished.order])
 	await _done(made)
 
 

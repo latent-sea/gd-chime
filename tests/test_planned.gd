@@ -56,6 +56,7 @@ func _init() -> void:
 	await _verdict.states(_a_piece_left_out_is_hidden_its_own_height_is_its_least_and_its_ground_reaches_past_it)
 	await _verdict.states(_a_value_its_plan_read_moving_lays_it_out_again)
 	await _verdict.states(_shown_again_with_nothing_moved_its_last_plan_stands)
+	await _verdict.states(_hidden_it_comes_back_scrolled_where_it_was_left)
 	await _verdict.states(_a_field_s_typed_words_are_drawn_at_the_plan_s_size)
 	await _verdict.states(_a_planned_inside_another_keeps_its_words_sizes_as_the_outer_lays_out_again)
 	quit(_verdict.deliver(get_script()))
@@ -233,6 +234,35 @@ func _shown_again_with_nothing_moved_its_last_plan_stands() -> void:
 	host.size = Vector2(500, 400)
 	await _a_frame_passes()
 	_verdict.check(_asked.back() == Vector2(500, 400) and two.size.x == 500.0, "its room moving, the plan is asked again: %s, %s" % [_asked.back(), two.size])
+	host.free()
+	made.done()
+
+
+## A page 1000 high in a room of 400, scrolled 200 down, then hidden - a
+## detail opened over it - while what its plan reads makes it short, as a
+## place left reads nothing, and back again: shown again it stands 200
+## down, where the reader left it (note 48: a game's page came back from a
+## detail at its top).
+func _hidden_it_comes_back_scrolled_where_it_was_left() -> void:
+	var made := Fixture.new(root)
+	var host := _host(Vector2(600, 400))
+	var tall: RefCounted = made.ui.local(1000.0)
+	var plan := func(room: Vector2, _on: Control) -> Dictionary:
+		return {"rects": [Rect2(0, 0, room.x, tall.read())], "types": [0], "size": Vector2(room.x, tall.read())}
+	made.ui.build(made.ui.planned([made.ui.text("one", Themes.WORDS).named(&"one")], plan, &"Planned").grow().named(&"planned"), host)
+	await _a_frame_passes()
+	var planned: Control = made.ui.node_named(&"planned")
+	var down: ScrollBar = planned.bars()[0]
+	down.value = 200.0
+	await _a_frame_passes()
+	planned.visible = false
+	tall.set_value(300.0)
+	await _a_frame_passes()
+	tall.set_value(1000.0)
+	await _a_frame_passes()
+	planned.visible = true
+	await _a_frame_passes()
+	_verdict.check(down.value == 200.0 and made.ui.node_named(&"one").position.y == -200.0, "shown again, it stands 200 down where it was left: %s, the piece at %s" % [down.value, made.ui.node_named(&"one").position.y])
 	host.free()
 	made.done()
 

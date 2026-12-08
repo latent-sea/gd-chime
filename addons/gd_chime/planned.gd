@@ -23,7 +23,7 @@ const PLANNED := &"gd_chime_planned"
 ## to the window's edges past the safe margin. IT FOLLOWS WHAT ITS PLAN READS (chimes.gd, follow): a value the plan
 ## read moving - the tab a page shows, a fact's words - lays it out again. WHILE HIDDEN, AS IT IS FIRST SHOWN AGAIN AND
 ## AS IT IS SCROLLED (its pieces placed again and drawn again where they now stand), THE LAST PLAN STANDS where nothing
-## it read, no piece's least room, its size, its scale nor the look has moved.
+## it read, no piece's least room, its size, its scale nor the look has moved. HIDDEN, ITS BARS KEEP WHERE IT IS SCROLLED.
 ##
 ## WHAT DOES NOT FIT SCROLLS, WITH A BAR AND ITS ARROWS SHOWN. Where all of it is longer than the room on an axis,
 ## the bar's thickness (the look's `bar`) is set aside on that axis and the plan asked again in what is left, at most
@@ -190,7 +190,9 @@ func _notification(what: int) -> void:
 	var all: Vector2 = _laid["size"]
 	var thickness := float(get_theme_constant(&"bar", _look))
 	_placing = true
-	_corner.ranged(bars(), _room, all, float(get_theme_constant(&"step", _look)), thickness)
+	# hidden, the bars keep their range and so where it is scrolled: a plan made for a place left would clamp it to the top
+	if is_visible_in_tree():
+		_corner.ranged(bars(), _room, all, float(get_theme_constant(&"step", _look)), thickness)
 	clip_contents = _down.visible or _across.visible
 	fit_child_in_rect(_down, Rect2(_room.x, 0.0, thickness, _room.y))
 	fit_child_in_rect(_across, Rect2(0.0, _room.y, _room.x, thickness))

@@ -13,7 +13,10 @@ const Shift := preload("shift.gd")
 ## It takes the whole of what holds it - a pop-up, the window - and sets
 ## what it holds at the least size that piece needs, its top-left corner at
 ## the rect's bottom-left: moved left as far as keeps it inside, and above
-## the rect instead where below would run past the foot. The rect is read
+## the rect instead where below would run past the foot. A PIECE HOLDING A
+## SCROLL DOWN is laid as tall as it wants, capped by the room on the side
+## it opens, and scrolls the rest (the ≡ list on an upright phone, 7 Dec);
+## every other piece wants only its least, and is laid at it. The rect is read
 ## again as its value moves, and the piece placed there. SET DOWN, IT TAKES
 ## THE FOCUS into what it holds, its first control that takes one, while the
 ## focus is outside it: what it holds may only have been built as it opened,
@@ -67,15 +70,23 @@ func _notification(what: int) -> void:
 		_ui.chimes.stop_all(self)
 
 
-## The piece at its least size under the rect, or over it where the foot
-## is too near, held inside this every way.
+## The piece under the rect, or over it where the foot is too near, held
+## inside this every way: as tall as it wants (_wants), capped by the room
+## on the side it opens and never under its least; the side the one its
+## whole wanted height fits, else, where it wants more than its least, the
+## roomier, so a list holding a scroll down is laid as tall as the room
+## gives and scrolls the rest. A piece wanting only its least is laid at it,
+## to the pixel, as ever.
 func _place(piece: Control) -> void:
 	var rect: Rect2 = _rect.read()
 	var at := rect.position - get_global_rect().position
 	var least := piece.get_combined_minimum_size()
+	var wants := _wants(piece)
 	var under := at.y + rect.size.y
-	var y := under if under + least.y <= size.y else at.y - least.y
-	Shift.fit(self, piece, Rect2(clampf(at.x, 0.0, maxf(0.0, size.x - least.x)), clampf(y, 0.0, maxf(0.0, size.y - least.y)), least.x, least.y))
+	var below := under + wants.y <= size.y or (wants.y > least.y and at.y < wants.y and size.y - under >= at.y)
+	var tall := maxf(least.y, minf(wants.y, size.y - under if below else at.y))
+	var y := under if below else at.y - tall
+	Shift.fit(self, piece, Rect2(clampf(at.x, 0.0, maxf(0.0, size.x - least.x)), clampf(y, 0.0, maxf(0.0, size.y - tall)), least.x, tall))
 	var focus := get_viewport().gui_get_focus_owner()
 	if is_visible_in_tree() and (focus == null or not is_ancestor_of(focus)):
 		var first := _first_to_focus(piece)
@@ -95,6 +106,27 @@ static func _first_to_focus(node: Node) -> Control:
 		if within != null:
 			return within
 	return null
+
+
+## How tall a piece would be given all the room it wants: a scroll down
+## alone, what it holds laid whole with its padding; any other container,
+## its least and as much more as the one it holds wanting the most more
+## would; anything else, its least. Only a scroll down makes it more than
+## the least, so every other piece is placed exactly as before.
+static func _wants(part: Control) -> Vector2:
+	var least := part.get_combined_minimum_size()
+	var scroll := part as ScrollContainer
+	if scroll != null and scroll.horizontal_scroll_mode == ScrollContainer.SCROLL_MODE_DISABLED and scroll.vertical_scroll_mode != ScrollContainer.SCROLL_MODE_DISABLED:
+		var held: Control = scroll.get_child(0) if scroll.get_child_count() > 0 and scroll.get_child(0) is Control else null
+		return least if held == null else Vector2(least.x, maxf(least.y, _wants(held).y + scroll.get_theme_stylebox(&"panel").get_minimum_size().y))
+	if not part is Container:
+		return least
+	var more := Vector2.ZERO
+	# every shown control it holds, for the most any wants beyond its least
+	for held: Node in part.get_children():
+		if held is Control and (held as Control).visible and not (held as Control).top_level:
+			more = more.max(_wants(held) - (held as Control).get_combined_minimum_size())
+	return least + more
 
 
 ## It needs what the piece needs, and is given the whole of its holder.

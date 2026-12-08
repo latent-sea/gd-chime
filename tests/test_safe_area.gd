@@ -82,6 +82,8 @@ func _init() -> void:
 	await _verdict.states(_a_panel_laid_again_on_its_way_in_keeps_the_way_it_has_come)
 	await _verdict.states(_the_reader_s_scale_draws_it_larger_or_smaller_at_once_never_under_the_floor)
 	await _verdict.states(_a_look_in_real_millimetres_holds_as_many_base_pixels_as_the_glass_has_room_for)
+	await _verdict.states(_a_reading_moved_with_nothing_resized_fits_the_canvas_again_and_says_which)
+	await _verdict.states(_a_reader_handed_in_once_the_easel_stands_fits_it_at_once)
 	OS.remove_logger(_hearing)
 	quit(_verdict.deliver(get_script()))
 
@@ -292,7 +294,7 @@ func _the_keyboard_is_read_only_while_a_field_holds_the_focus_and_insets_the_foo
 	var asked := _keyboard_asked
 	await _physics_steps_pass()
 	_verdict.check(_easel.canvas.get_safe().end.y == _easel.canvas.size.y - 30.0 and _keyboard_asked == asked, "the field let go, the foot is inset 30 again and the keyboard is asked for no more: %s %d then %d" % [_easel.canvas.get_safe(), asked, _keyboard_asked])
-	_verdict.check(not _easel.is_physics_processing(), "and the easel runs nothing each frame any more")
+	_verdict.check(not _easel.is_physics_processing(), "and the easel itself runs nothing each frame: its readings are read by its EaselReadings")
 	(model[0] as Node).free()
 	_done()
 
@@ -400,4 +402,42 @@ func _a_look_in_real_millimetres_holds_as_many_base_pixels_as_the_glass_has_room
 	root.size = Vector2i(1920, 1080)
 	await _a_frame_passes()
 	_verdict.check(Vector2(_easel.viewport.size_2d_override) == Vector2(5080, 2858), "a desk's window of 508 by 285.75 mm holds 5080 by 2858, more than the base, never the base drawn larger: %s" % [_easel.viewport.size_2d_override])
+	_done()
+
+
+## The A55 standing still, its screen's dots to the inch moving with nothing
+## resized and no reader handed in - a phone's display size changed, the
+## window kept, the same reader answering anew: the canvas is
+## fitted again within a physics frame or two, and the fit says it was the
+## dots to the inch that moved. Nothing moving, nothing is fitted or said.
+func _a_reading_moved_with_nothing_resized_fits_the_canvas_again_and_says_which() -> void:
+	await _standing(int(A55.x), int(A55.y))
+	# the screen's dots to the inch, as the phone answers them: moved here with the same reader held, as a screen's own move
+	var screen_dpi := [int(DPI)]
+	_easel.reads_dpi = func() -> int: return screen_dpi[0]
+	var readings: Node = _easel.get_node("EaselReadings")
+	await _physics_steps_pass()
+	readings.last_refit = {}
+	var said: Array = []
+	readings.tells_refit = func(moved: Array[StringName]) -> void: said.append(moved)
+	var drawn: float = _easel.viewport.get_meta(Touch.PIXEL_UM)
+	await _physics_steps_pass()
+	await _physics_steps_pass()
+	_verdict.check(readings.last_refit.is_empty() and said.is_empty() and _easel.viewport.get_meta(Touch.PIXEL_UM) == drawn, "nothing moving, nothing is fitted again or said: %s %s" % [readings.last_refit, _easel.viewport.get_meta(Touch.PIXEL_UM)])
+	screen_dpi[0] = 300
+	await _physics_steps_pass()
+	_verdict.check(_easel.viewport.get_meta(Touch.PIXEL_UM) != drawn, "the dots to the inch moving, a base pixel is drawn anew without a resize: %s then %s" % [drawn, _easel.viewport.get_meta(Touch.PIXEL_UM)])
+	_verdict.check(readings.last_refit["moved"] == [&"dpi"] and said == [[&"dpi"]], "and the fit says the dots to the inch moved, alone, once: %s %s" % [readings.last_refit, said])
+	_done()
+
+
+## The A55 standing, fitted at its 450 dots to the inch, then handed a reader
+## of 254 - as an app hands in its own in describe(), once the easel has
+## fitted at the engine's: the canvas is fitted to it at once, no frame
+## passing, so nothing is laid out or scrolled on the fit it replaces.
+func _a_reader_handed_in_once_the_easel_stands_fits_it_at_once() -> void:
+	await _standing(int(A55.x), int(A55.y))
+	var drawn := _easel.viewport.size_2d_override
+	_easel.reads_dpi = func() -> int: return 254
+	_verdict.check(_easel.viewport.size_2d_override != drawn, "handed a reader of 254 dots to the inch, the canvas is fitted to it before a frame passes: %s then %s" % [drawn, _easel.viewport.size_2d_override])
 	_done()

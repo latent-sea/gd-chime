@@ -5,6 +5,7 @@ const SafeArea := preload("safe_area.gd")
 const Canvas := preload("easel_canvas.gd")
 const Touch := preload("touch.gd")
 const Handheld := preload("handheld.gd")
+const EaselReadings := preload("easel_readings.gd")
 
 ## The easel: the rect a host gives an application, with the application's
 ## canvas drawn at the base size on it and stretched to fit - the window's
@@ -73,12 +74,11 @@ const Handheld := preload("handheld.gd")
 ## screen; and, while a field holds the focus, `reads_keyboard`'s keyboard. The
 ## look's gutter, Shape/edge at the sides and Shape/edge_ends at the top and
 ## foot, is on top. The canvas lays every
-## piece standing on it in what is left (easel_canvas.gd). The keyboard is
-## read every physics frame while a field holds the focus and never
-## otherwise: the engine says nothing as it rises, and focus moving into or
-## out of a field fits the canvas again. On the physics frame, not the drawn
-## one: an app made on the easel has a drawn frame of its own that would
-## stand in its place.
+## piece standing on it in what is left (easel_canvas.gd). EVERY READING IS
+## READ AGAIN EACH PHYSICS FRAME (easel_readings.gd), the canvas fitted again as
+## soon as one moves: the engine says nothing of the keyboard rising, nor of the
+## dots to the inch, the zoom or the unobscured area changing. A reader handed
+## in, as an app does in describe() once the easel has fitted, fits it at once.
 ##
 ## THE READER MAY ASK IT LARGER OR SMALLER (scale_by, which multiplies the
 ## fitted scale and the least alike), but NEVER UNDER THE FLOOR. The scale the
@@ -110,24 +110,39 @@ static var _held_last: Dictionary = {}
 var viewport := SubViewport.new()
 ## The canvas everything is built on, spread over the viewport, wearing the look.
 var canvas := Canvas.new()
-## The dots to the inch of the screen the rect is on, asked each time the canvas is fitted.
-var reads_dpi: Callable = DisplayServer.screen_get_dpi
-## How much larger the system asks everything drawn, 1 at its own size, asked each time a look in real millimetres is fitted.
-var reads_zoom: Callable = func() -> float: return 1.0
-## The system's unobscured area of the screen, in its pixels, asked each time the canvas is fitted; an empty one covers nothing.
-var reads_safe_area: Callable = Handheld.unobscured
-## The radius of the screen's rounded corners, in thousandths of a millimetre, asked each time the canvas is fitted.
-var reads_corner_um: Callable = _corners_of_a_handheld
+## The dots to the inch of the screen the rect is on, asked each time the canvas is fitted; handed in, it is fitted again.
+var reads_dpi: Callable = DisplayServer.screen_get_dpi:
+	set(reads):
+		reads_dpi = reads
+		fit()
+## How much larger the system asks everything drawn, 1 at its own size, asked each time a look in real millimetres is
+## fitted; handed in, it is fitted again.
+var reads_zoom: Callable = func() -> float: return 1.0:
+	set(reads):
+		reads_zoom = reads
+		fit()
+## The system's unobscured area of the screen, in its pixels, asked each time the canvas is fitted; an empty one covers
+## nothing. Handed in, it is fitted again.
+var reads_safe_area: Callable = Handheld.unobscured:
+	set(reads):
+		reads_safe_area = reads
+		fit()
+## The radius of the screen's rounded corners, in thousandths of a millimetre, asked each time the canvas is fitted;
+## handed in, it is fitted again.
+var reads_corner_um: Callable = _corners_of_a_handheld:
+	set(reads):
+		reads_corner_um = reads
+		fit()
 ## The keyboard's height up from the window's foot, in pixels, asked each frame while a field holds the focus.
 var reads_keyboard: Callable = Handheld.keyboard
 ## How much larger the reader asks the canvas drawn, 1 as the look draws it; set, it is fitted again.
 var scale_by := 1.0:
 	set(by):
 		scale_by = by
-		_fit()
+		fit()
 var _base: Vector2i  # the project's base, landscape
 var _turned: bool = false  # whether the base stands transposed now
-var _keyboard: float = 0.0  # the keyboard's height as last read while a field held the focus; none once it lets go
+var keyboard: float = 0.0  # the keyboard's height as last read while a field held the focus; none once it lets go
 
 
 func _init() -> void:
@@ -140,7 +155,8 @@ func _init() -> void:
 	viewport.add_child(canvas)
 	viewport.gui_focus_changed.connect(_focused)
 	# a look worn after the rect was fitted may name another least size; deferred, since the engine tells of the change before the canvas reads the new look
-	canvas.theme_changed.connect(_fit, CONNECT_DEFERRED)
+	canvas.theme_changed.connect(fit, CONNECT_DEFERRED)
+	add_child(EaselReadings.new(self))
 
 
 ## The base the canvas is drawn at now: the project's, or its transpose while the rect is on its end.
@@ -167,26 +183,9 @@ func _propagate_input_event(event: InputEvent) -> bool:
 	return viewport.gui_get_focus_owner() != null or (nowhere and _held_last.get(get_window().get_instance_id()) == get_instance_id())
 
 
-## A control of this app took the window's focus: this is the app that held
-## it last; and a field taking it has the keyboard followed from now on.
-func _focused(on: Control) -> void:
+## A control of this app took the window's focus: this is the app that held it last.
+func _focused(_on: Control) -> void:
 	_held_last[get_window().get_instance_id()] = get_instance_id()
-	if on is LineEdit or on is TextEdit:
-		set_physics_process(true)
-
-
-## Each physics frame while a field holds the focus, the keyboard's height
-## read, and the canvas fitted again whenever it moved; the field let go, the
-## keyboard is gone, the canvas fitted without it, and nothing more is read.
-func _physics_process(_delta: float) -> void:
-	var focus := viewport.gui_get_focus_owner()
-	var typing: bool = focus is LineEdit or focus is TextEdit
-	var height: float = float(reads_keyboard.call()) if typing else 0.0
-	if height != _keyboard:
-		_keyboard = height
-		_fit()
-	if not typing:
-		set_physics_process(false)
 
 
 ## Entering the tree, the project's base read - so settings a host applied in
@@ -196,9 +195,9 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_ENTER_TREE:
 		_base = Vector2i(ProjectSettings.get_setting(WIDTH), ProjectSettings.get_setting(HEIGHT))
 		viewport.size_2d_override = get_base()
-		_fit()
+		fit()
 	elif what == NOTIFICATION_RESIZED:
-		_fit()
+		fit()
 
 
 ## The canvas fitted to the rect: the base turned with it; the scale, the one
@@ -207,7 +206,7 @@ func _notification(what: int) -> void:
 ## side with room, so one scale covers the rect; and the safe rect handed to
 ## the canvas. A rect of no width or no height fits nothing until it has
 ## both: there is no scale that fits a base into nothing.
-func _fit() -> void:
+func fit() -> void:
 	if size.x == 0.0 or size.y == 0.0:
 		return
 	var turning: bool = (size.y > size.x) != _turned
@@ -233,7 +232,7 @@ func _fit() -> void:
 	viewport.size_2d_override = Vector2i((size / drawn).round())
 	# how big a base pixel is drawn on the glass, said for every finger's target, which reads it as a finger lands
 	viewport.set_meta(Touch.PIXEL_UM, drawn * 25400.0 / dpi)
-	canvas.set_insets(SafeArea.insets(SafeArea.covered(window, rect, unobscured, _keyboard, corner, dpi), drawn, gutter, ends))
+	canvas.set_insets(SafeArea.insets(SafeArea.covered(window, rect, unobscured, keyboard, corner, dpi), drawn, gutter, ends))
 	if turning:
 		_measure_again.call_deferred()
 
