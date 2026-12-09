@@ -84,6 +84,9 @@ func _init() -> void:
 	await _verdict.states(_a_look_in_real_millimetres_holds_as_many_base_pixels_as_the_glass_has_room_for)
 	await _verdict.states(_a_reading_moved_with_nothing_resized_fits_the_canvas_again_and_says_which)
 	await _verdict.states(_a_reader_handed_in_once_the_easel_stands_fits_it_at_once)
+	await _verdict.states(_a_fit_made_between_frames_from_a_passing_value_is_made_again_from_the_readings)
+	await _verdict.states(_an_easel_fitted_wrong_and_hidden_is_right_within_a_frame_of_being_shown)
+	await _verdict.states(_a_fit_made_mid_re_dress_under_a_passing_inset_is_made_again_once_both_are_back)
 	OS.remove_logger(_hearing)
 	quit(_verdict.deliver(get_script()))
 
@@ -440,4 +443,91 @@ func _a_reader_handed_in_once_the_easel_stands_fits_it_at_once() -> void:
 	var drawn := _easel.viewport.size_2d_override
 	_easel.reads_dpi = func() -> int: return 254
 	_verdict.check(_easel.viewport.size_2d_override != drawn, "handed a reader of 254 dots to the inch, the canvas is fitted to it before a frame passes: %s then %s" % [drawn, _easel.viewport.size_2d_override])
+	_done()
+
+
+## The A55 standing at its 450 dots to the inch; then, within one frame, the
+## dots to the inch read 300 while a fit is made outside the every-frame
+## check - the engine's resize notice, then the reader's scale set to what it
+## was - and read 450 again before any physics frame (note 69, crash-hunt's
+## case 4: the fit from the passing value was held, the readings unmoved). A
+## frame or two on, the canvas is fitted again from the readings as they
+## stand, and the fit says it was made again after one made between frames.
+func _a_fit_made_between_frames_from_a_passing_value_is_made_again_from_the_readings() -> void:
+	await _standing(int(A55.x), int(A55.y))
+	# the screen's dots to the inch, as the phone answers them, moved here under the same reader
+	var screen_dpi := [int(DPI)]
+	_easel.reads_dpi = func() -> int: return screen_dpi[0]
+	await _physics_steps_pass()
+	var readings: Node = _easel.get_node("EaselReadings")
+	var said: Array = []
+	readings.tells_refit = func(moved: Array[StringName]) -> void: said.append(moved)
+	var right := _easel.viewport.size_2d_override
+	screen_dpi[0] = 300
+	_easel.notification(Control.NOTIFICATION_RESIZED)
+	var passing := _easel.viewport.size_2d_override
+	screen_dpi[0] = int(DPI)
+	await _physics_steps_pass()
+	_verdict.check(passing != right and _easel.viewport.size_2d_override == right, "fitted on the resize notice from a passing 300, the canvas %s base pixels; a frame on, fitted again from 450: %s, as it stood, %s" % [passing, _easel.viewport.size_2d_override, right])
+	screen_dpi[0] = 300
+	_easel.scale_by = _easel.scale_by
+	screen_dpi[0] = int(DPI)
+	await _physics_steps_pass()
+	_verdict.check(_easel.viewport.size_2d_override == right, "the same through the reader's scale set to what it was: %s, as it stood, %s" % [_easel.viewport.size_2d_override, right])
+	_verdict.check(said == [[&"fitted_between_frames"], [&"fitted_between_frames"]], "and each fit made again says it followed one made between frames: %s" % [said])
+	await _physics_steps_pass()
+	_verdict.check(said.size() == 2, "nothing moving after, nothing is fitted or said again: %s" % [said])
+	_done()
+
+
+## The A55 standing; within one frame the dots to the inch read 300 while
+## the resize notice fits, read 450 again, and the app is hidden - as an app
+## steps aside for another's battle, its easel kept (note 69: come back to,
+## it "remembered its smaller size"). Hidden a while, then shown, it is
+## drawn as the readings say within a frame of being shown.
+func _an_easel_fitted_wrong_and_hidden_is_right_within_a_frame_of_being_shown() -> void:
+	await _standing(int(A55.x), int(A55.y))
+	# the screen's dots to the inch, as the phone answers them, moved here under the same reader
+	var screen_dpi := [int(DPI)]
+	_easel.reads_dpi = func() -> int: return screen_dpi[0]
+	await _physics_steps_pass()
+	var right := _easel.viewport.size_2d_override
+	screen_dpi[0] = 300
+	_easel.notification(Control.NOTIFICATION_RESIZED)
+	screen_dpi[0] = int(DPI)
+	_easel.visible = false
+	var wrong := _easel.viewport.size_2d_override
+	await _physics_steps_pass()
+	await _physics_steps_pass()
+	_easel.visible = true
+	await _physics_steps_pass()
+	_verdict.check(wrong != right and _easel.viewport.size_2d_override == right, "fitted wrong at %s and hidden, then shown: %s within a frame, as it stood, %s" % [wrong, _easel.viewport.size_2d_override, right])
+	_done()
+
+
+## The A55 drawn in real millimetres; within one frame the unobscured area
+## reads a seventh of the screen off its top - the shade coming in - and the
+## look names no um_per_pixel, as mid re-dress, while the resize notice fits;
+## then both are back, the look's coming back telling the easel nothing (note
+## 69, Ian's screenshot: an empty band at the top, all of it smaller and
+## centred). A frame or two on, it is drawn as the readings and the look say.
+func _a_fit_made_mid_re_dress_under_a_passing_inset_is_made_again_once_both_are_back() -> void:
+	await _standing(int(A55.x), int(A55.y))
+	var look: Theme = _easel.canvas.theme
+	look.set_constant(&"um_per_pixel", Shape.TYPE, 100)
+	# the unobscured area, as the phone answers it, moved here under the same reader
+	var unobscured := [_cutout()]
+	_easel.reads_safe_area = func() -> Rect2i: return unobscured[0]
+	await _physics_steps_pass()
+	var right := [_easel.viewport.size_2d_override, _easel.canvas.get_safe()]
+	unobscured[0] = Rect2i(unobscured[0].position + Vector2i(0, int(A55.y / 7.0)), unobscured[0].size - Vector2i(0, int(A55.y / 7.0)))
+	look.set_block_signals(true)
+	look.set_constant(&"um_per_pixel", Shape.TYPE, 0)
+	_easel.notification(Control.NOTIFICATION_RESIZED)
+	var wrong := [_easel.viewport.size_2d_override, _easel.canvas.get_safe()]
+	look.set_constant(&"um_per_pixel", Shape.TYPE, 100)
+	look.set_block_signals(false)
+	unobscured[0] = _cutout()
+	await _physics_steps_pass()
+	_verdict.check(wrong != right and [_easel.viewport.size_2d_override, _easel.canvas.get_safe()] == right, "fitted mid re-dress under a passing inset at %s; a frame on, with both back: %s, as it stood, %s" % [wrong, [_easel.viewport.size_2d_override, _easel.canvas.get_safe()], right])
 	_done()
