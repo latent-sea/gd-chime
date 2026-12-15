@@ -15,7 +15,10 @@ extends RefCounted
 ## frame before the work starts, so a slow press freezes the screen on its own
 ## button pressed, and it stays down HELD at the least, so a quick tap is seen:
 ## a finger's tap otherwise lets go in the very event it lands in, and nothing
-## pressed is ever drawn.
+## pressed is ever drawn. ONLY A FACE GOES DOWN (face.gd), since only a face's
+## give brings it up again: a hand lands on every control - a place, a page,
+## words - and one of those drawn smaller stayed smaller (note 69, 15 Dec: a
+## click beside the front door's presses shrank the whole door for good).
 ##
 ## THE DIM is drawn in that same frame before the work, since work blocks the
 ## frame and nothing can be drawn while it runs; the work done, the dim is
@@ -43,6 +46,7 @@ const LAYER := 120
 ## The longest a dim may stand, in seconds: past it, it is lifted whatever happened, so no dim ever holds the screen.
 const LONGEST := 3.0
 const ThemeOverlays := preload("theme_overlays.gd")
+const Face := preload("face.gd")
 
 ## Whether a hand's press shows first: off until an application turns it on.
 static var enabled := false
@@ -85,10 +89,10 @@ static func _shown_first(control: Control, does: Callable) -> void:
 		_hold(control, false)
 
 
-## `control`'s face held down or let up, where it is still there to show it: down AT ONCE, at the look's press scale,
+## `control`'s face held down or let up, where it is still there and is a face: down AT ONCE, at the look's press scale,
 ## so the frame drawn before the work shows it - a motion run would step only in the next frame, after the work began.
 static func _hold(control: Control, down: bool) -> void:
-	if not is_instance_valid(control) or not control.is_inside_tree() or not control.has_method(&"held_down"):
+	if not is_instance_valid(control) or not control.is_inside_tree() or not control is Face:
 		return
 	if not down:
 		control.held_down(false)
