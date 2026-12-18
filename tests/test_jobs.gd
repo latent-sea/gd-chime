@@ -10,7 +10,7 @@ extends SceneTree
 ## the main thread. Proved here is the contract a caller relies on: an
 ## answer comes later, on main, with its own result; results arrive under
 ## their own keys however the threads finish; no more than the ceiling run
-## at once; a submission past the bound is refused; frames keep passing while
+## at once; a submission past the bound is refused, and the pool says beforehand whether it has room; frames keep passing while
 ## cores are held; the pool disabled gives the same results one a frame;
 ## stop() waits a running job out; nothing starts while the frame budget says
 ## over; an answer may submit more without losing anything; it is off the
@@ -229,12 +229,17 @@ func _a_submission_past_the_bound_is_refused_and_nothing_grows() -> void:
 	var made := _made(1, 1, false)
 	var pool: Jobs = made["pool"]
 	var catcher := Catcher.new()
+	var room_at_first := pool.has_room()
 	pool.submit(_hold_then.bind(30, 1), catcher.take.bind(1))
+	var room_after_one := pool.has_room()
 	pool.submit(_hold_then.bind(30, 2), catcher.take.bind(2))
+	var room_when_full := pool.has_room()
 
 	pool.submit(_hold_then.bind(30, 3), catcher.take.bind(3))
 
 	_verdict.check(pool.get_running() == 1 and pool.get_waiting() == 1, "the third is refused and nothing grew")
+	_verdict.check(room_at_first and room_after_one and not room_when_full,
+		"the pool says whether it has room before each is handed in, so a caller can tell its player rather than be refused")
 	await _until(func() -> bool: return pool.get_running() == 0 and pool.get_waiting() == 0)
 	_verdict.check(catcher.order == [1, 2], "and only the two accepted ever land")
 	await _done(made)

@@ -85,6 +85,14 @@ func _ready() -> void:
 	set_process(_is_out())
 
 
+## Whether a job submitted now would be taken: false once the running and the
+## waiting together reach the ceiling plus the depth. A caller whose player
+## waits on the answer asks first and says why where there is no room, since a
+## refused job's answer is never called.
+func has_room() -> bool:
+	return _waiting.size() + _running.size() < _ceiling + _depth
+
+
 ## Queue work. Refused past the bound: the running and the waiting together
 ## may not exceed the ceiling plus the depth.
 func submit(work: Callable, answer: Callable) -> void:
