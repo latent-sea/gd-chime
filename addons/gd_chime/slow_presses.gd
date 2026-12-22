@@ -53,7 +53,7 @@ static var enabled := false
 ## Whether every press also dims the screen until it is done: the player's setting, off until they turn it on.
 static var dims := false
 static var _dim: ColorRect = null
-static var _shown_at := 0  # when the dim was last shown, on the clock
+static var _longest: Tween = null  # the dim's own, which lifts it LONGEST after it was last shown if nothing else has
 
 
 ## The press of `control` done by `does`: at once where this is off; else its face shown down first - and the screen
@@ -151,13 +151,10 @@ static func _show(control: Control, shown: bool) -> void:
 		layer.add_child(_dim)
 		tree.root.add_child(layer)
 	_dim.visible = shown
+	if _longest != null:
+		_longest.kill()
+		_longest = null
+	# the dim's own tween, which the engine kills with it: a function waiting on a timer of the tree's was left at a quit (L-1)
 	if shown:
-		_shown_at = Time.get_ticks_usec()
-		_lift_late(_dim.get_tree(), _shown_at)
-
-
-## The dim lifted LONGEST after it was shown, unless it has been lifted, or shown again, since.
-static func _lift_late(tree: SceneTree, shown_at: int) -> void:
-	await tree.create_timer(LONGEST, true, false, true).timeout
-	if _shown_at == shown_at and _dim != null and is_instance_valid(_dim) and _dim.visible:
-		_dim.visible = false
+		_longest = _dim.create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS).set_ignore_time_scale()
+		_longest.tween_callback(_dim.hide).set_delay(LONGEST)

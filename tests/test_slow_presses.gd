@@ -9,6 +9,9 @@ extends SceneTree
 ## press dims the screen at once, slow or quick, the first time as every time,
 ## its work follows under the dim, and the dim lifts on completion; and turned
 ## off, as it is until an application turns it on, a press is done at once.
+## A dim nothing lifts is lifted after its longest, counted from when it was last
+## shown; and the engine stopped with a dim up is left holding nothing (the suite
+## is red on "leaked at exit"), so the last state here leaves one up.
 ##
 ## gd-chime. MIT licensed; see the LICENCE file at the root of this folder.
 ##
@@ -50,8 +53,8 @@ func _init() -> void:
 	await _verdict.states(_a_slow_press_dims_first_its_work_follows_and_the_dim_lifts)
 	await _verdict.states(_a_press_freed_with_its_face_down_leaves_nothing_to_raise_it)
 	await _verdict.states(_a_hand_on_bare_ground_draws_nothing_smaller_and_a_press_still_gives)
-	# the dims' longest stands run out before the engine stops, so no lift is still waiting on a timer at exit
-	await create_timer(SlowPresses.LONGEST + 0.1).timeout
+	await _verdict.states(_a_dim_nothing_lifts_is_lifted_after_its_longest)
+	await _verdict.states(_the_engine_stops_with_a_dim_still_up)
 	quit(_verdict.deliver(get_script()))
 
 
@@ -211,3 +214,26 @@ func _a_hand_on_bare_ground_draws_nothing_smaller_and_a_press_still_gives() -> v
 	SlowPresses.enabled = false
 	root.theme.set_constant(&"press_scale", &"Motion", was)
 	made.done()
+
+
+## A dim left up, its work never done: up for the whole of its longest, counted from when it was last shown, then lifted.
+func _a_dim_nothing_lifts_is_lifted_after_its_longest() -> void:
+	var ground := Control.new()
+	root.add_child(ground)
+	SlowPresses._show(ground, true)
+	await _seconds(1.0)
+	SlowPresses._show(ground, true)
+	await _seconds(SlowPresses.LONGEST - 0.5)
+	var stands: bool = SlowPresses._dim.visible
+	await _seconds(1.0)
+	_verdict.check(stands and not SlowPresses._dim.visible, "a dim nothing lifts stands its longest from when it was last shown, then is lifted: up %s, then %s" % [stands, SlowPresses._dim.visible])
+	ground.free()
+
+
+## A dim shown and left up as the engine stops: what waits to lift it goes with the tree.
+func _the_engine_stops_with_a_dim_still_up() -> void:
+	var ground := Control.new()
+	root.add_child(ground)
+	SlowPresses._show(ground, true)
+	_verdict.check(SlowPresses._dim.visible, "a dim is up as the engine stops")
+	ground.free()
