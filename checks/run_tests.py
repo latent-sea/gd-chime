@@ -26,8 +26,14 @@ Each test is a separate process because a class declared in one script is not
 registered when another is run bare, so tests sharing a process do not resolve
 the same way as tests run alone.
 
-Deliberately absent: no timing, no filtering, no parallel running, and no
-retries. A flaky test is a defect to find, not a thing to run twice.
+`--part=k/n` runs every n-th test from the k-th, counted from 0, in the order of
+their names: the n parts hold every test once, so whoever can run several at a
+time runs them all and waits for less. Each part wants a copy of this folder of
+its own, since the engine writes its cache into the folder it runs in.
+
+Deliberately absent: no timing, no choosing tests by name, no parallel running
+within a part, and no retries. A flaky test is a defect to find, not a thing to
+run twice.
 """
 
 from __future__ import annotations
@@ -59,9 +65,12 @@ def complaints(said: str) -> list[str]:
 
 def main() -> int:
     root, engine = Path(sys.argv[1]), Path(sys.argv[2])
-    tests = sorted((root / "tests").glob("test_*.gd"))
+    found = sorted((root / "tests").glob("test_*.gd"))
+    # "--part=1/4" is ["1", "4"]; none given is the one part that holds them all
+    part, parts = (int(number) for number in (sys.argv[3].removeprefix("--part=").split("/") if len(sys.argv) > 3 else ("0", "1")))
+    tests = found[part::parts]
 
-    print(f"{len(tests)} test(s) found")
+    print(f"{len(found)} test(s) found" + (f", {len(tests)} of them in part {part} of {parts}" if parts > 1 else ""))
     if not tests:
         print("no tests found, so nothing was proved", file=sys.stderr)
         return 1
