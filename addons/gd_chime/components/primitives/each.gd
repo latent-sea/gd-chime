@@ -150,9 +150,13 @@ func _settle() -> void:
 		for piece: Node in _pieces.values():
 			piece.free()
 		_pieces.clear()
+	var stands: Dictionary = {}
+	# every key of the items now, to look a piece's up in: a search for each piece cost a long list's length squared
+	for key: Variant in keys:
+		stands[key] = true
 	# every piece whose item is gone, freed - its focus handed on first - and its handle's bell taken down and its name let go with it
 	for key: Variant in _pieces.keys():
-		if not keys.has(key):
+		if not stands.has(key):
 			_let_go(_pieces[key])
 			_pieces.erase(key)
 			# built and gone again before the layout placed it: nothing is left to arrive
@@ -188,10 +192,14 @@ func _ring_changed(keys: Array) -> void:
 	var now: Dictionary = {}
 	# every item now, against a copy of it as it last was
 	for key: Variant in keys:
-		now[key] = _item_for(key)
-		if _was.has(key) and _was[key] != now[key]:
+		var item: Variant = _item_for(key)
+		# the same as it last was: the copy there is stands for it, and no other is made
+		if _was.has(key) and _was[key] == item:
+			now[key] = _was[key]
+			continue
+		if _was.has(key):
 			_ui.chimes.strike(_region, _bell_for(key))
-		now[key] = now[key].duplicate(true) if now[key] is Dictionary or now[key] is Array else now[key]
+		now[key] = item.duplicate(true) if item is Dictionary or item is Array else item
 	_was = now
 
 
