@@ -50,6 +50,7 @@ var _held: Dictionary = {}  # region -> { name -> the bell }
 var _at: Dictionary = {}  # the one name of an address -> the bell hung there
 var _striking: int = 0  # how many strikes are sounding right now, one inside another
 var _record: FileAccess = null
+var _silent := false  # silenced for good: a strike sounds nowhere
 
 
 ## Hang a bell at an address, handing it back. Hanging over an address
@@ -80,10 +81,21 @@ func strike(region: StringName, name: StringName) -> void:
 	if _record != null:
 		_record.store_line("%s/%s%s   %s" % [region, name, "" if hung else "   (nothing hung there)", _struck_by()])
 		_record.flush()
-	if hung:
+	if hung and not _silent:
 		_striking += 1
 		_held[region][name].strike()
 		_striking -= 1
+
+
+## Every bell silenced for good: a strike from now on is recorded and sounds
+## nowhere, whoever is wired to it (an app let go, take_down.gd).
+func silence() -> void:
+	_silent = true
+
+
+## Whether every bell is silenced for good.
+func is_silenced() -> bool:
+	return _silent
 
 
 ## Whether a bell is sounding right now - a listener is running - counted,

@@ -11,21 +11,31 @@ extends RefCounted
 ## Nov). Taken down here, nothing freed in one go holds more than BOUND nodes,
 ## and each frame frees until its share is spent.
 ##
-## EVERY PIECE IS TAKEN OUT OF THE TREE BEFORE ANY OF IT IS FREED, under the
-## same share of each frame: a part freed in the tree has its holder lay out
-## again, and a screen's plan laid out again with its parts half gone cost
-## 850 ms in one frame there, and indexed parts no longer there.
+## THE FRAME IT IS LET GO IN IS ONE OF THOSE FRAMES: nothing done then grows
+## with what the app built. Cutting every node's wires there and taking a
+## screen out of the tree whole cost 33 to 46 ms of that frame for a game's
+## 2458 nodes, about half of freeing the app whole (measured on the cloud's
+## desk, 23 Dec). So its bells are silenced instead (belfry.gd, silence), in
+## one step, and the walk that orders the freeing and the freeing itself each
+## go a share of a frame at a time, from the next frame on.
+##
+## NOTHING IT BUILT HEARS A BELL AGAIN from the moment it is let go: the app's
+## bells are its own, and silenced they sound nowhere. A model following where
+## the reader is would otherwise be told of every place leaving and read a
+## screen half gone, as a frame's freeing never let it. Each node's wires are
+## cut as the walk passes it, under the same share, so the record of them
+## never goes all at once with the app's chimes.
 ##
 ## THE ORDER IS LEAVING'S: the pieces built, newest first, so what was built
 ## over a model goes before the model it tells; within a piece, the deepest
-## first, so a node is freed once what stands under it is gone or small. The
-## app's pool is stopped first, its running tasks waited out, as leaving does,
-## and stays with the app, which stops it again as it leaves.
-##
-## NOTHING IT BUILT HEARS A BELL AGAIN from the moment it is let go: every
-## node's wires are cut at once, in the one walk that orders the freeing. A
-## model following where the reader is would otherwise be told of every place
-## leaving and read a screen half gone, as a frame's freeing never let it.
+## first, so a node is freed once what stands under it is gone or small.
+## EACH PART LEAVES THE TREE AS IT IS FREED, its holder still in it: a plan
+## holding it stands still once the bells are silenced (planned.gd), where
+## asked again with its pieces half gone it cost 394 ms in one frame of a
+## game's card; a line places what is left of its parts again, one line's
+## layout a frame. The app's pool is stopped first, its running tasks waited
+## out, as leaving does, and stays with the app, which stops it again as it
+## leaves.
 ##
 ## The app is expected hidden and stopped by whoever lets it go: it is not
 ## drawn or laid out the frames it is taken down, so nothing is drawn half gone.
@@ -34,52 +44,58 @@ extends RefCounted
 const BOUND := 250
 
 
-## `app`, with the pieces it built under `canvas`, its pool `jobs` and its `chimes`: cut from its bells now, then taken
-## down `budget_msec` of a frame at a time, and freed.
+## `app`, with the pieces it built under `canvas`, its pool `jobs` and its `chimes`: silenced now, then ordered and
+## freed `budget_msec` of a frame at a time, and freed itself.
 static func over_frames(app: Node, canvas: Node, jobs: Node, chimes: RefCounted, budget_msec: float) -> void:
 	jobs.stop()
+	chimes.silence()
 	var tree := app.get_tree()
-	var order: Array[Node] = []
 	var built := canvas.get_children().filter(func(piece: Node) -> bool: return piece != jobs)
 	built.reverse()
-	# each piece built, newest first, cut from its bells and put in the order its parts are freed in
-	for piece: Node in built:
-		_ordered(piece, order, chimes)
-	var out := 0
-	# a frame at a time: pieces taken out of the tree, newest first, until the frame's share is spent
-	while out < built.size():
+	var order: Array[Node] = []
+	var piece := 0
+	# each node being walked, deepest last: [the node, its children newest first, the next of them, where its parts begin in order, the nodes it holds]
+	var walking: Array = []
+	await tree.process_frame
+	# a frame at a time: the walk taken on until the frame's share is spent
+	while piece < built.size() or not walking.is_empty():
 		var began := Time.get_ticks_usec()
-		# each piece in turn while the share lasts
-		while out < built.size() and Time.get_ticks_usec() - began < budget_msec * 1000.0:
-			canvas.remove_child(built[out])
-			out += 1
+		# each step while the share lasts: the next piece begun, into the next child of the deepest node, or that node put in order
+		while (piece < built.size() or not walking.is_empty()) and Time.get_ticks_usec() - began < budget_msec * 1000.0:
+			if walking.is_empty():
+				walking.append(_entered(built[piece], order, chimes))
+				piece += 1
+				continue
+			var at: Array = walking.back()
+			if at[2] < at[1].size():
+				at[2] += 1
+				walking.append(_entered(at[1][at[2] - 1], order, chimes))
+				continue
+			walking.pop_back()
+			# small enough to go in one: what was put in order under it is dropped, as freeing it frees them
+			if at[4] <= BOUND:
+				order.resize(at[3])
+			order.append(at[0])
+			if not walking.is_empty():
+				walking.back()[4] += at[4]
 		await tree.process_frame
-	var at := 0
+	var next := 0
 	# a frame at a time: parts freed in order until the frame's share is spent
-	while at < order.size():
+	while next < order.size():
 		var began := Time.get_ticks_usec()
 		# each part in turn while the share lasts; one freed by another part as it went is already gone
-		while at < order.size() and Time.get_ticks_usec() - began < budget_msec * 1000.0:
-			if is_instance_valid(order[at]):
-				order[at].free()
-			at += 1
+		while next < order.size() and Time.get_ticks_usec() - began < budget_msec * 1000.0:
+			if is_instance_valid(order[next]):
+				order[next].free()
+			next += 1
 		await tree.process_frame
 	app.queue_free()
 
 
-## `node` cut from `chimes` and put in `order` to be freed in one go where it holds BOUND nodes or fewer, and otherwise
-## each part under it first, newest first, then itself: the nodes it holds, itself counted.
-static func _ordered(node: Node, order: Array[Node], chimes: RefCounted) -> int:
+## `node` as the walk enters it, cut from `chimes`: its children newest first, none of them walked yet, its parts to
+## begin in `order` where it stands now, and itself the one node it holds so far.
+static func _entered(node: Node, order: Array[Node], chimes: RefCounted) -> Array:
 	chimes.stop_all(node)
-	var from := order.size()
-	var held := 1
 	var under := node.get_children()
 	under.reverse()
-	# each child, newest first, its own parts cut, put in order and counted
-	for child: Node in under:
-		held += _ordered(child, order, chimes)
-	# small enough to go in one: what was put in order under it is dropped, as freeing it frees them
-	if held <= BOUND:
-		order.resize(from)
-	order.append(node)
-	return held
+	return [node, under, 0, order.size(), 1]

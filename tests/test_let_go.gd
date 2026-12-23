@@ -3,11 +3,23 @@ extends SceneTree
 ## What must be true of an application let go while everything else goes on
 ## (chime_app.gd let_go, take_down.gd): a big one, hidden and stopped, is
 ## taken down a share of each frame at a time, never in one long frame as
-## freeing it whole is; everything it built is freed in the end, and the app
-## with it; the moment it is let go nothing it built holds a wire to a bell,
-## so its bells rung every frame it is taken down reach nothing and nothing is
-## said out loud; and the same app stood again beside it while
-## it goes stands and answers its own presses, the first still going.
+## freeing it whole is, the frame it is let go in a frame's work like the rest
+## and not the walk of what it built nor a screen leaving the tree;
+## everything it built is freed in the end, and the app with it; the moment
+## it is let go no bell of it reaches anything, so its bells rung every frame
+## it is taken down reach nothing and nothing is said out loud; its plan,
+## whose pieces leave one by one, is never asked again; and the same app
+## stood again beside it while it goes stands and answers its own presses,
+## the first still going.
+##
+## A FRAME IS JUDGED BY THE WORK DONE IN IT, NOT BY THE CLOCK ON THE WALL,
+## where the machine says (Linux: the main thread's time on a processor,
+## /proc/thread-self/schedstat, to a tick of the kernel's clock), and by the
+## wall elsewhere. A frame's own work here is 1 to 8 ms; the wall adds the
+## engine's pacing sleep and any wait for a processor, and in a commit gate
+## running six suites at once one frame of the take-down waited 40 ms and
+## stood 48.0 ms on the wall, against a limit of 45.9 (23 Dec). Freeing it
+## whole is measured by the same clock, so the two are the same kind of time.
 ##
 ## gd-chime. MIT licensed; see the LICENCE file at the root of this folder.
 ##
@@ -22,14 +34,17 @@ const Desc := preload("res://addons/gd_chime/components/primitives/desc.gd")
 const PRESSES := &"presses"
 ## Rows of the app's one big screen: each a press and a word its model's bell holds, thousands of nodes in all.
 const ROWS := 400
+## How tall the plan stands each row, in base pixels.
+const ROW_TALL := 40.0
 ## The share of a frame the take-down may spend, in milliseconds.
 const BUDGET_MSEC := 4.0
 const PATIENCE_FRAMES := 2000
 
 
-## An app of one big screen, each row a press and a word that follows its model's bell.
+## An app of one big screen, each row a press and a word that follows its model's bell, the rows a plan's pieces.
 class Big extends ChimeApp:
 	var counter: Fixture.Model
+	var planned := 0  # how many times its plan has been asked
 
 	func declare(register: Actions) -> void:
 		register.declare_all({PRESSES: ["press"]})
@@ -41,7 +56,11 @@ class Big extends ChimeApp:
 		# each row: a press and the word the bell holds
 		for row: int in ROWS:
 			rows.append(ui.column([ui.pressable(PRESSES, {"row": row}, [ui.text("press")]).named(StringName("press %d" % row)), ui.text(counter.of(&"said", "nothing yet"))]))
-		return ui.app(&"app", [ui.screen(&"home", [ui.scroll(ui.column(rows)).grow()], counter)])
+		var plan := func(room: Vector2, _on: Control) -> Dictionary:
+			planned += 1
+			# each row stacked down the room's width, at its kind's type size
+			return {"rects": range(ROWS).map(func(row: int) -> Rect2: return Rect2(0.0, row * ROW_TALL, room.x, ROW_TALL)), "types": range(ROWS).map(func(_row: int) -> int: return 0), "size": Vector2(room.x, ROWS * ROW_TALL)}
+		return ui.app(&"app", [ui.screen(&"home", [ui.planned(rows, plan, &"Planned").grow()], counter)])
 
 
 ## Hears everything said out loud as an error.
@@ -79,44 +98,68 @@ func _stood() -> Big:
 	return app
 
 
-## `app` hidden, stopped and let go, as a host lets a game go.
-func _let_go(app: Big) -> void:
+## The time spent so far, in milliseconds: the main thread's on a processor where the machine says, else the wall's.
+func _spent() -> float:
+	if OS.get_name() != "Linux":
+		return Time.get_ticks_usec() / 1000.0
+	return int(FileAccess.open("/proc/thread-self/schedstat", FileAccess.READ).get_line().get_slice(" ", 0)) / 1e6
+
+
+## `app` hidden and stopped, as a host does the frame before it lets a game go (beside.gd, _let_go).
+func _hidden(app: Big) -> void:
 	app.visible = false
 	app.process_mode = Node.PROCESS_MODE_DISABLED
-	app.let_go(BUDGET_MSEC)
 
 
 func _a_big_app_let_go_is_taken_down_a_share_of_each_frame_and_all_of_it_freed() -> void:
 	var whole: Big = await _stood()
-	var began := Time.get_ticks_usec()
+	var began := _spent()
 	root.remove_child(whole)
 	whole.free()
-	var whole_msec := (Time.get_ticks_usec() - began) / 1000.0
+	var whole_msec := _spent() - began
 	var app: Big = await _stood()
 	var built: Array = app.find_children("*", "", true, false)
 	var bell: RefCounted = app.counter.of(&"said")
+	var ear := RefCounted.new()
+	var reached := [0]
+	var chimes: RefCounted = app.chimes
+	chimes.follow(ear, &"ear", func() -> void: bell.read(), func() -> void: reached[0] += 1)
+	bell.set_value("rung before")
+	await process_frame
+	var reached_before: int = reached[0]
+	var asked: int = app.planned
+	var asked_after := asked
 	var heard := _hearing.said.size()
+	_hidden(app)
+	await process_frame
+	var first := 0.0
 	var longest := 0.0
 	var frames := 0
-	var chimes: RefCounted = app.chimes
-	var wired: int = chimes.count_listeners()
-	_let_go(app)
-	var wired_after: Array = built.filter(func(node: Node) -> bool: return chimes._wires._held.has(node))
-	var last := Time.get_ticks_usec()
-	# each frame while it is taken down: its bell rung, the frame timed
+	var last := _spent()
+	app.let_go(BUDGET_MSEC)
+	# each frame while it is taken down, the one it was let go in first: its bell rung, the frame's time taken
 	while is_instance_valid(app) and frames < PATIENCE_FRAMES:
 		bell.set_value("rung %d" % frames)
 		await process_frame
-		longest = maxf(longest, (Time.get_ticks_usec() - last) / 1000.0)
-		last = Time.get_ticks_usec()
+		first = _spent() - last if frames == 0 else first
+		longest = maxf(longest, _spent() - last)
+		last = _spent()
 		frames += 1
+		# while it stands, how often its plan has been asked by now
+		asked_after = app.planned if is_instance_valid(app) else asked_after
+	# the ear goes too, as anything following lets go of what it follows as it goes
+	chimes.unfollow(ear, &"ear")
 	_verdict.check(built.size() > ROWS * 4 and whole_msec > BUDGET_MSEC * 4,
 		"freed whole, the app is a long frame of its own, or this proves nothing: %d nodes in %.1f ms" % [built.size(), whole_msec])
+	_verdict.check(first < whole_msec / 8.0,
+		"the frame it is let go in is a frame's work, not its walk or a screen leaving the tree: %.1f ms against the %.1f ms of freeing it whole" % [first, whole_msec])
 	_verdict.check(frames > 2 and longest < whole_msec / 2.0,
 		"let go, it is taken down over %d frames, the longest %.1f ms, under half the %.1f ms of freeing it whole" % [frames, longest, whole_msec])
 	_verdict.check(not is_instance_valid(app) and built.all(func(node: Variant) -> bool: return not is_instance_valid(node)),
 		"and in the end the app and everything it built are freed: %d of %d still stand" % [built.filter(func(node: Variant) -> bool: return is_instance_valid(node)).size(), built.size()])
-	_verdict.check(wired > 0 and wired_after.is_empty(), "let go, nothing it built holds a wire to a bell: of %d listeners, %d built still wired" % [wired, wired_after.size()])
+	_verdict.check(reached_before == 1 and reached[0] == reached_before,
+		"let go, no bell of it reaches anything: one wired to its bell was reached %d time before and %d times in all" % [reached_before, reached[0]])
+	_verdict.check(asked > 0 and asked_after == asked, "its plan, its pieces leaving one by one, is never asked again: %d times before, %d in all" % [asked, asked_after])
 	_verdict.check(_hearing.said.size() == heard, "its bell rung every frame it went reached nothing freed, and nothing was said out loud: %s" % [_hearing.said.slice(heard)])
 
 
@@ -124,7 +167,9 @@ func _the_same_app_stood_again_while_the_first_goes_stands_and_answers_its_own()
 	var first: Big = await _stood()
 	var told_first := first.counter
 	var heard := _hearing.said.size()
-	_let_go(first)
+	_hidden(first)
+	await process_frame
+	first.let_go(BUDGET_MSEC)
 	var again: Big = await _stood()
 	var going := is_instance_valid(first)
 	again.ui.node_named(&"press 7").pressed()

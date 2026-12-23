@@ -24,6 +24,7 @@ const PLANNED := &"gd_chime_planned"
 ## read moving - the tab a page shows, a fact's words - lays it out again. WHILE HIDDEN, AS IT IS FIRST SHOWN AGAIN AND
 ## AS IT IS SCROLLED (its pieces placed again and drawn again where they now stand), THE LAST PLAN STANDS where nothing
 ## it read, no piece's least room, its size, its scale nor the look has moved. HIDDEN, ITS BARS KEEP WHERE IT IS SCROLLED.
+## LET GO, IT STANDS STILL (chimes.gd, is_silenced): never asked again nor placed, so its pieces leaving ask for nothing.
 ##
 ## WHAT DOES NOT FIT SCROLLS, WITH A BAR AND ITS ARROWS SHOWN. Where all of it is longer than the room on an axis,
 ## the bar's thickness (the look's `bar`) is set aside on that axis and the plan asked again in what is left, at most
@@ -32,10 +33,9 @@ const PLANNED := &"gd_chime_planned"
 ## (planned_bars.gd). The arrows step by the look's `step`; a wheel steps the same, and a finger pans it (touch.gd).
 ## A FINGER ON A BAR IS THE BAR'S (touch.gd HOLDS): its thumb drags alone, never panned, so a list let go stays there.
 ##
-## ITS LEAST IS WHAT IT IS BUILT WITH, nothing unless a height of its own
-## is given - a bar's: it takes the room it is given and never asks for
-## more, since whatever it holds that does not fit scrolls inside it. It
-## clips what it holds only while it scrolls, so a ground may reach past it.
+## ITS LEAST IS WHAT IT IS BUILT WITH, nothing unless a height of its own is given - a bar's: it takes the room it is
+## given and never asks for more, since whatever it holds that does not fit scrolls inside it. It clips what it holds
+## only while it scrolls, so a ground may reach past it.
 ##
 ## IT STANDS WITH THE FLOOR'S OWN MACHINERY, not among the components, as
 ## fitted_text.gd does: it sets the size words are drawn at, which a
@@ -172,10 +172,10 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE:
 		_chimes.unfollow(self, &"plan")
 		return
-	# laid out only once it has a room: there is no plan for nothing
+	# laid out only once it has a room, and never once its app is let go: no plan for nothing, nor for a screen going
 	_stale = _stale or what == NOTIFICATION_THEME_CHANGED
 	_shown_again = _shown_again or what == NOTIFICATION_VISIBILITY_CHANGED and is_visible_in_tree()
-	if what != NOTIFICATION_SORT_CHILDREN or size.x <= 0.0 or size.y <= 0.0:
+	if what != NOTIFICATION_SORT_CHILDREN or size.x <= 0.0 or size.y <= 0.0 or _chimes.is_silenced():
 		return
 	# what the plan stands on beyond what it reads: its size, its scale on the screen, each piece's least room
 	var asked_in: Array = [size, get_global_transform_with_canvas().get_scale(), pieces().map(func(piece: Control) -> Vector2: return piece.get_combined_minimum_size())]

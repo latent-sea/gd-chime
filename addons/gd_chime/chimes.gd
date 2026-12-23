@@ -28,32 +28,28 @@ const Wires := preload("wires.gd")
 ## of work read is compared with what is wired as one set against another.
 ## This decides what to wire and what to cut; that holds the record.
 ##
-## A bell has to be hung before anything listens to it: listening at an
-## address nobody has hung is refused out loud, where the mistake is, rather
-## than connecting to nothing. Whoever strikes a bell hangs it as it is built,
-## and whatever listens is built after.
+## A bell has to be hung before anything listens to it: listening at an address nobody has hung is refused out loud,
+## where the mistake is, rather than connecting to nothing. Whoever strikes a bell hangs it as it is built, and whatever
+## listens is built after.
 ##
-## Dropping a region takes everything that belongs to it: the connections of
-## its own listeners, the connections of anything listening into it, and its
-## bells. A screen and all of its parts go quiet together, and nothing outside
-## is left holding a bell the region forgot.
+## Dropping a region takes everything that belongs to it: the connections of its own listeners, the connections of
+## anything listening into it, and its bells. A screen and all of its parts go quiet together, and nothing outside is
+## left holding a bell the region forgot.
 ##
-## Hanging a bell and striking one both go through here as well as listening,
-## so a controller needs the chimes and nothing else to take part. This holds
-## the belfry; nothing above it does.
+## Hanging a bell and striking one both go through here as well as listening, so a controller needs the chimes and
+## nothing else to take part. This holds the belfry; nothing above it does.
 ##
-## A LISTENER MAY ALSO FOLLOW WHAT A PIECE OF WORK READ (follow): the work
-## runs, every bell what it read moves on is noted (reads.gd), and the
-## listener is wired to exactly those, under a key of its own. WHAT IT READ
-## IS ALMOST ALWAYS WHAT IT READ LAST TIME - every draw of every control
-## comes through here - so the set read is compared against the addresses
-## already wired, and an unchanged one is left exactly as it is: nothing
-## cut, nothing made, no arrival built - only the work handed is written
-## over, so a ring runs whichever work was handed last. Only a difference is
-## wired or cut. A ring there arrives where the follower said, or runs the
-## work again, which follows again; heard() is not told, so a followed bell
-## takes no name from the listener and needs none. An address read where no
-## bell hangs yet is kept with the rest and wired as a bell is hung there.
+## A LISTENER MAY ALSO FOLLOW WHAT A PIECE OF WORK READ (follow): the work runs, every bell what it read moves on is
+## noted (reads.gd), and the listener is wired to exactly those, under a key of its own. WHAT IT READ IS ALMOST ALWAYS
+## WHAT IT READ LAST TIME - every draw of every control comes through here - so the set read is compared against the
+## addresses already wired, and an unchanged one is left exactly as it is: nothing cut, nothing made, no arrival built -
+## only the work handed is written over, so a ring runs whichever work was handed last. Only a difference is wired or
+## cut. A ring there arrives where the follower said, or runs the work again, which follows again; heard() is not told,
+## so a followed bell takes no name from the listener and needs none. An address read where no bell hangs yet is kept
+## with the rest and wired as a bell is hung there.
+##
+## AN APP LET GO IS SILENCED (silence, take_down.gd): no bell of it sounds again, whoever is wired, and whatever
+## lays out on what it reads asks is_silenced() and stands still, so its parts leaving one by one ask for nothing.
 ##
 ## A bell may be taken down alone, with its wires: a keyed list's key gone.
 ##
@@ -96,6 +92,16 @@ func register(region: StringName, name: StringName) -> void:
 func strike(region: StringName, name: StringName) -> void:
 	Reads.moved(region, name)
 	_belfry.strike(region, name)
+
+
+## Every bell silenced for good: nothing wired to one hears a strike again.
+func silence() -> void:
+	_belfry.silence()
+
+
+## Whether its bells are silenced: its app is let go.
+func is_silenced() -> bool:
+	return _belfry.is_silenced()
 
 
 ## Whether a bell is sounding right now, so a listener is running. What may
