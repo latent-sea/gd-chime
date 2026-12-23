@@ -228,8 +228,11 @@ func _started() -> void:
 	var wrong := StartupCheck.broken(driver.index, actions)
 	for sentence: String in wrong:
 		push_error(sentence)
-	# a broken tree said, whoever asked told, and no first move made: every place stays hidden, and the app stands empty
+	# a broken tree said, whoever asked told, and no first move made: every place hidden, and the app stands empty
 	if not wrong.is_empty():
+		# every place, hidden: one built over frames was shown as it joined (built_over_frames.gd)
+		for place: Control in driver.index.places():
+			place.visible = false
 		if _on_broken.is_valid():
 			_on_broken.call(wrong)
 		return

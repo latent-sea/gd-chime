@@ -20,6 +20,20 @@ extends RefCounted
 ## place is in the index, and the reader arrives, as if it had all entered
 ## at once. What a host does before then it does to an app not yet started.
 ##
+## THE FIRST SCREEN IS LAID OUT AS IT JOINS. A hidden control is never laid
+## out, so a first move that showed the screen it lands on laid out all of
+## it in that one frame: on a big app 150 to 280 ms, longer than the build
+## had saved (22 Dec). So the places the first move lands on - the app's,
+## then each one's first place, as a move with nothing behind it resolves
+## (paths.gd), found by walking what was built, none of it indexed yet - are
+## shown from the start, and each part is laid out in the frame it joins;
+## the first move then shows what is shown already. Until the app starts its
+## root is drawn clear and takes no press and no focus, so nothing of it is
+## seen or reached before then, and it is given back as it was the moment
+## the app starts. A start the check refuses hides every place again
+## (ui.gd). A track that loops on that screen, the loading square, begins as
+## it joins, not as the app starts.
+##
 ## Finished at once where the app is wanted now (all_now), and let go where
 ## the app goes first (drop): what had not joined is freed with it.
 ##
@@ -42,6 +56,7 @@ extends RefCounted
 const Flex := preload("components/primitives/flex.gd")
 const Grid := preload("components/primitives/grid.gd")
 const Planned := preload("planned.gd")
+const Place := preload("place.gd")
 
 ## The most nodes that join in one go.
 const BOUND := 250
@@ -49,6 +64,8 @@ const BOUND := 250
 var _joins: Array = []  # [the parent, the part, what the parent was given for it or null] in the order they join
 var _at := 0  # how many have joined
 var _ui: RefCounted
+var _root: Control  # the app's root place, drawn clear and taking nothing until the app starts
+var _root_was: Array  # [its modulate, its focus behaviour, its mouse behaviour] before it was held
 var _dropped := false
 var _begun := false
 
@@ -57,6 +74,16 @@ var _begun := false
 ## from the next frame on, the app then started.
 func _init(app: Node, canvas: Node, ui: RefCounted, budget_msec: float) -> void:
 	_ui = ui
+	_root = ui.driver.index.app
+	_root_was = [_root.modulate, _root.focus_behavior_recursive, _root.mouse_behavior_recursive]
+	_root.modulate.a = 0.0
+	_root.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED
+	_root.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED
+	var landing: Control = _root
+	# down the places the first move lands on, each shown so it is laid out as it joins
+	while landing != null:
+		landing.visible = true
+		landing = _first_place(landing)
 	var sizes: Dictionary = {}
 	_held(canvas, sizes)
 	# each piece built on the canvas that is drawn, taken off as a whole or a part at a time
@@ -119,10 +146,13 @@ func _joined_a_share(budget_msec: float) -> bool:
 	return true
 
 
-## The app started, once.
+## The app's root given back as it was, and the app started, once.
 func _begin() -> void:
 	if not _begun:
 		_begun = true
+		_root.modulate = _root_was[0]
+		_root.focus_behavior_recursive = _root_was[1]
+		_root.mouse_behavior_recursive = _root_was[2]
 		_ui.begin()
 
 
@@ -145,6 +175,19 @@ func _taken_off(parent: Node, node: Node, sizes: Dictionary) -> void:
 	# each part under it, in the order it was built
 	for part: Node in node.get_children():
 		_taken_off(node, part, sizes)
+
+
+## The first place under `node` in tree order, through anything that is not a place, as a place finds its own
+## (place.gd, places); none where it holds none. Read off the tree, before any of it is in the index.
+static func _first_place(node: Node) -> Control:
+	# each child in order, a place itself or searched for one
+	for child: Node in node.get_children():
+		if child is Place:
+			return child
+		var found := _first_place(child)
+		if found != null:
+			return found
+	return null
 
 
 ## The nodes `node` holds, itself counted, kept in `sizes` for it and for every node under it.

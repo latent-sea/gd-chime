@@ -17,7 +17,12 @@ extends SceneTree
 ##     moved away, Back brings the reader home as it does there;
 ##   - finished at once while it is being built, it is built and started now,
 ##     whole: as many nodes as the one built at once, the reader arrived;
-##   - freed while it is being built, nothing it built is left standing.
+##   - freed while it is being built, nothing it built is left standing;
+##   - while it is being built, the first screen is laid out as it joins, and
+##     nothing of it is seen or reached: nothing drawn but clear, a press
+##     clicked tells nobody, nothing has the focus; started, the press is
+##     drawn and the same click tells its model;
+##   - a start its check refuses, built over frames, shows no place at all.
 ##
 ## gd-chime. MIT licensed; see the LICENCE file at the root of this folder.
 ##
@@ -60,6 +65,12 @@ class Big extends ChimeApp:
 		return ui.app(&"app", [home, ui.screen(&"away", [ui.text("away")])])
 
 
+## A Big app with a second screen of the home screen's name: its start is refused.
+class Twice extends Big:
+	func describe() -> Desc:
+		return ui.app(&"app", [ui.screen(&"home", [ui.text("first")]), ui.screen(&"home", [ui.text("second")])])
+
+
 ## Hears everything said out loud as an error.
 class Hearing extends Logger:
 	var said: Array[String] = []
@@ -81,6 +92,8 @@ func _init() -> void:
 	await _verdict.states(_built_over_frames_it_joins_a_share_at_a_time_and_stands_as_one_built_at_once)
 	await _verdict.states(_finished_at_once_while_building_it_is_whole_and_started_now)
 	await _verdict.states(_freed_while_building_nothing_it_built_is_left)
+	await _verdict.states(_while_building_nothing_of_it_is_seen_or_reached)
+	await _verdict.states(_refused_at_its_start_it_shows_no_place)
 	OS.remove_logger(_hearing)
 	quit(_verdict.deliver(get_script()))
 
@@ -198,3 +211,76 @@ func _freed_while_building_nothing_it_built_is_left() -> void:
 	await process_frame
 	var left := Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)
 	_verdict.check(partial > 0 and left == orphans, "freed while being built, nothing it built is left standing off the tree: %d orphans, %d before" % [left, orphans])
+
+
+## The controls of `app`'s screens drawn with any ink: shown, and no modulate on the way up to its canvas clear.
+func _drawn(app: Big) -> Array:
+	var drawn: Array = []
+	var screens: Control = app.driver.index.app
+	# every control of its screens, for one shown whose own modulate and every one above it to the canvas leave it some ink
+	for control: Control in [screens] + screens.find_children("*", "Control", true, false):
+		var alpha := 1.0
+		var at: Node = control
+		# up from the control to the canvas, each modulate taken
+		while at != app.canvas:
+			alpha *= (at as CanvasItem).modulate.a
+			at = at.get_parent()
+		if control.is_visible_in_tree() and alpha > 0.0:
+			drawn.append(control.name)
+	return drawn
+
+
+## A point of the app's canvas as a point of the window: the easel's place in the window, then the viewport's stretch.
+func _on_window(app: Big, at: Vector2) -> Vector2:
+	return app.get_global_rect().position + app.viewport.get_final_transform() * at
+
+
+func _clicked_at(where: Vector2) -> void:
+	# the button down, then up, at a point of the window
+	for down: bool in [true, false]:
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.pressed = down
+		click.position = where
+		root.push_input(click)
+		await process_frame
+
+
+func _while_building_nothing_of_it_is_seen_or_reached() -> void:
+	var over: Array = await _added(BUDGET_MSEC)
+	var app: Big = over[0]
+	var press: Control = app.ui.node_named(&"press 0")
+	var frames := 0
+	# frames until the first row's press has joined, the app still being built
+	while not (press.is_inside_tree() and press.size != Vector2.ZERO) and frames < PATIENCE_FRAMES:
+		await process_frame
+		frames += 1
+	# two frames more, the layout of the frame it joined in done
+	for frame: int in 2:
+		await process_frame
+	var building: bool = app.driver.get_top().is_empty()
+	var sized_building := press.size
+	var drawn := _drawn(app)
+	await _clicked_at(_on_window(app, press.get_global_rect().get_center()))
+	var told_building := app.counter.told_actions.duplicate()
+	var focused: Control = app.viewport.gui_get_focus_owner()
+	_verdict.check(drawn.is_empty(), "while it is being built, nothing of its screens is drawn but clear: %s" % [drawn.slice(0, 5)])
+	_verdict.check(told_building.is_empty() and focused == null, "and a click on its press tells nobody, and nothing has the focus: told %s, focused %s" % [told_building, focused])
+	await _arrived(app)
+	_verdict.check(building and press.size == sized_building, "and its first screen is laid out as it joins: the first press was as wide as the screen gives it once started, %s then, %s now" % [sized_building, press.size])
+	await _clicked_at(_on_window(app, press.get_global_rect().get_center()))
+	_verdict.check(app.counter.told_actions == [PRESSES] and _drawn(app).has(press.name), "started, its press is drawn, and the same click tells its model: %s" % [app.counter.told_actions])
+	app.free()
+
+
+func _refused_at_its_start_it_shows_no_place() -> void:
+	var app := Twice.new()
+	app.set_anchors_preset(Control.PRESET_FULL_RECT)
+	app.builds_over_msec = BUDGET_MSEC
+	root.add_child(app)
+	# frames until it is built and its start has been checked
+	for frame: int in 10:
+		await process_frame
+	var shown: Array = app.driver.index.places().filter(func(place: Control) -> bool: return place.is_visible_in_tree()).map(func(place: Control) -> StringName: return place.name)
+	_verdict.check(app.driver.get_top().is_empty() and shown.is_empty(), "refused at its start, it shows no place: the reader at %s, shown %s" % [app.driver.get_top(), shown])
+	app.free()
