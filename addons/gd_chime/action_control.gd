@@ -3,6 +3,8 @@ extends "face.gd"
 const Commands := preload("commands.gd")
 const Prompts := preload("prompts.gd")
 const Phrase := preload("phrase.gd")
+const Actions := preload("actions.gd")
+const Spoken := preload("spoken.gd")
 
 ## A control that draws one of its place's actions: pressed while the door
 ## would not refuse it, it dispatches the action, and it glows while the
@@ -78,6 +80,10 @@ var prompts: Prompts = null:
 		prompts = given
 		needs_refresh()
 
+## The register, whose words for its action a screen reader is told where it
+## shows none (spoken.gd), set after it is built.
+var register: Actions = null
+
 var _commands: Commands
 var _refusal: Phrase = null
 var _place: Node  # the place this draws for, given as it is built
@@ -90,6 +96,27 @@ func _init(chimes: Chimes, commands: Commands, place: Node, does: StringName, st
 	if not place.performs.has(does):
 		push_error("%s does not declare %s, which a control in it draws" % [place.name, does])
 	super(chimes, place.name, style)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_ACCESSIBILITY_UPDATE:
+		Spoken.told(self, get_spoken(), is_usable(), true if get_state() == &"current" else null, pressed)
+
+
+## Its name to a screen reader (spoken.gd).
+func get_spoken() -> String:
+	return Spoken.name_of(self, tr(register.get_words(action)) if register != null and register.has(action) else "", get_about())
+
+
+## What its action is about, for a screen reader: nothing, unless a subclass is told.
+func get_about() -> String:
+	return ""
+
+
+## Drawn again, it may say something else: a screen reader is told again.
+func refresh() -> void:
+	super()
+	queue_accessibility_update()
 
 
 ## Where a press takes the reader, as its place declares - or nothing.

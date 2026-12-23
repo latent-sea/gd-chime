@@ -130,6 +130,19 @@ func _walked_past() -> bool:
 	return row != null and row.get_children().any(func(part: Node) -> bool: return part != branch and part is Control and part.visible and part.focus_mode == FOCUS_ALL)
 
 
+## A screen reader is told it is a slider, where it stands between which ends, and how to step it.
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_ACCESSIBILITY_UPDATE:
+		return
+	var element := get_accessibility_element()
+	DisplayServer.accessibility_update_set_role(element, DisplayServer.ROLE_SLIDER)
+	DisplayServer.accessibility_update_set_num_range(element, _minimum, _maximum)
+	DisplayServer.accessibility_update_set_num_value(element, get_value())
+	DisplayServer.accessibility_update_set_num_step(element, _step)
+	DisplayServer.accessibility_update_add_action(element, DisplayServer.ACTION_INCREMENT, func(_given: Variant) -> void: _change_to(minf(get_value() + _step, _maximum)))
+	DisplayServer.accessibility_update_add_action(element, DisplayServer.ACTION_DECREMENT, func(_given: Variant) -> void: _change_to(maxf(get_value() - _step, _minimum)))
+
+
 ## The value a drag holds under the pointer, shown and sent nowhere; null lets it go.
 func _hold(value: Variant) -> void:
 	_held.set_value(value)
@@ -150,5 +163,6 @@ func _change_to(value: float) -> void:
 static func build(ui: RefCounted, desc: RefCounted, parent: Node) -> Control:
 	var made: Control = ui.primitive(&"slider").new(ui.chimes, ui.commands, ui.current_place(), desc.props["action"], desc.props["value"], desc.props["held"], desc.props["shown"], desc.props["minimum"], desc.props["maximum"], desc.props["step"], desc.props["style"])
 	made.prompts = ui.prompts
+	made.register = ui.actions
 	ui.attach(made, parent, desc.facts)
 	return made

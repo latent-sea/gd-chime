@@ -6,6 +6,7 @@ const Canvas := preload("easel_canvas.gd")
 const Touch := preload("touch.gd")
 const Handheld := preload("handheld.gd")
 const EaselReadings := preload("easel_readings.gd")
+const ByKeys := preload("by_keys.gd")
 
 ## The easel: the rect a host gives an application, with the application's
 ## canvas drawn at the base size on it and stretched to fit - the window's
@@ -173,18 +174,19 @@ func _corners_of_a_handheld() -> int:
 ## Whether an event goes on to the canvas: one with a place in the window
 ## reaches the easel under it by itself; any other - a key, a pad - only
 ## while a control of this app holds the window's one focus, or held it last
-## and nothing in the window holds it now.
+## and nothing in the window holds it now - never while this app is hidden.
 func _propagate_input_event(event: InputEvent) -> bool:
+	ByKeys.hears(event, viewport)
 	# a pointer, a finger or a gesture: it has a place in the window
 	if event is InputEventMouse or event is InputEventScreenTouch or event is InputEventScreenDrag or event is InputEventGesture:
 		return true
 	var nowhere := get_viewport().gui_get_focus_owner() == null
-	# the focus on a control here, or nowhere in the window and held here last
-	return viewport.gui_get_focus_owner() != null or (nowhere and _held_last.get(get_window().get_instance_id()) == get_instance_id())
+	return is_visible_in_tree() and (viewport.gui_get_focus_owner() != null or (nowhere and _held_last.get(get_window().get_instance_id()) == get_instance_id()))
 
 
-## A control of this app took the window's focus: this is the app that held it last.
-func _focused(_on: Control) -> void:
+## A control of this app took the window's focus: this is the app that held it last, and its page follows it, one walked inside following its own part (by_keys.gd).
+func _focused(on: Control) -> void:
+	if not on.is_in_group(ByKeys.WALKED_INSIDE): ByKeys.follow(on, Rect2(Vector2.ZERO, on.size))
 	_held_last[get_window().get_instance_id()] = get_instance_id()
 
 

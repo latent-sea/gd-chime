@@ -3,6 +3,7 @@ extends Node
 const Inputs := preload("input_map.gd")
 const Commands := preload("commands.gd")
 const Driver := preload("driver.gd")
+const PageKeys := preload("page_keys.gd")
 
 ## The shortcuts: a key or a pad button pressed where nothing else took it,
 ## turned into a press of the action it is on.
@@ -40,6 +41,10 @@ const Driver := preload("driver.gd")
 ## it arrives, handled or not, to say which device the player is on: what
 ## they are typing on is still what they are holding.
 ##
+## A KEY NO ACTION IS ON may move the page: Page up, Page down, Home and End
+## (page_keys.gd), which repeat while held as no shortcut does. A line typed
+## into keeps Home and End, and Page up and Page down are taken before it.
+##
 ## THE CANCEL KEY IS NEVER TYPED. A line being typed into takes Escape for
 ## itself - it stops editing - so a pop-up whose line has the focus, the
 ## command palette's, could never be closed from the keyboard. So Escape,
@@ -64,6 +69,9 @@ func _init(map: Inputs, moves: Driver, door: Commands) -> void:
 ## Every key and pad button as it arrives, whatever takes it: which device the
 ## player is on now.
 func _input(event: InputEvent) -> void:
+	# Page up and Page down while a line is typed into: a line of one row has nowhere to go by them, and takes them all the same
+	if get_viewport().gui_get_focus_owner() is LineEdit and (event.is_action_pressed(&"ui_page_up", true, true) or event.is_action_pressed(&"ui_page_down", true, true)):
+		_unhandled_input(event)
 	if not event.is_pressed() or event.is_echo():
 		return
 	var input := Inputs.of_event(event)
@@ -78,15 +86,18 @@ func _input(event: InputEvent) -> void:
 ## A press nothing else took: the action its input is on, pressed in the
 ## nearest place on the top path that declares it.
 func _unhandled_input(event: InputEvent) -> void:
-	if not event.is_pressed() or event.is_echo():
+	if not event.is_pressed():
 		return
 	# every action the input is on, for the first a place on the top path declares
 	for action: StringName in _map.get_actions(Inputs.of_event(event)):
 		var place := _nearest(action)
 		if place != null:
-			get_viewport().set_input_as_handled()
-			_press(place, action)
+			if not event.is_echo():
+				get_viewport().set_input_as_handled()
+				_press(place, action)
 			return
+	if not _driver.get_top().is_empty() and PageKeys.scrolled(event, _driver.index.place_named(_driver.get_top()[0])):
+		get_viewport().set_input_as_handled()
 
 
 ## The place nearest the reader on the path that takes input which declares

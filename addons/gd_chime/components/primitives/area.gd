@@ -223,5 +223,6 @@ func refresh() -> void:
 
 static func build(ui: RefCounted, desc: RefCounted, parent: Node) -> Control:
 	var made: Control = ui.primitive(&"area").new(ui.chimes, ui.commands, ui.motion, desc.props["action"], desc.props["shows"], desc.props["style"], ui.region(), desc.props["takes_focus"])
+	made._area.accessibility_name = made.tr(ui.actions.get_words(desc.props["action"])) if ui.actions.has(desc.props["action"]) else ""
 	ui.attach(made, parent, desc.facts)
 	return made

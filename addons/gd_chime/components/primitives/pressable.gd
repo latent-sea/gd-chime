@@ -45,6 +45,7 @@ var _payload: Variant
 var _dependents: Array = []  # the controls reading an answer of this, drawn as this is
 var absent_when_refused: bool = false  # gone from the screen, not inert, while the door would refuse it
 var current_while: Bound = null  # current while this holds, in place of where it goes, when described so
+var about: Variant = ""  # what its action is about, words or a Bound reading them, told to a screen reader (action_control.gd)
 var pending_while: Bound = null  # pending while this holds, its presses doing nothing, when described so
 
 
@@ -128,6 +129,10 @@ func depends(reader: Node) -> void:
 	_dependents.append(reader)
 
 
+func get_about() -> String:
+	return str(about.read()) if about is Bound else about
+
+
 func payload() -> Dictionary:
 	return _payload.read() if _payload is Bound else _payload
 
@@ -155,6 +160,16 @@ func is_pending() -> bool:
 func pressed() -> void:
 	if not is_pending():
 		super()
+
+
+## The ring is drawn by this, under what it holds. Where the look draws nothing of its own, what it holds may fill it to its
+## edges and hide the ring, so while the ring shows it is drawn behind.
+func focused(shown: bool) -> void:
+	super(shown)
+	if get_theme_stylebox(&"normal") is StyleBoxEmpty:
+		# each part it holds
+		for part: Node in get_children():
+			part.show_behind_parent = shown
 
 
 ## The one state the look draws it in.
@@ -191,12 +206,15 @@ func refresh() -> void:
 static func build(ui: RefCounted, desc: RefCounted, parent: Node) -> Control:
 	var made: Control = ui.primitive(&"pressable").new(ui.chimes, ui.commands, ui.current_place(), desc.props["action"], desc.props["payload"], desc.props["style"])
 	made.prompts = ui.prompts
+	made.register = ui.actions
 	if desc.props.has("repeat"):
 		made.repeat_while_held(desc.props["repeat"][0], desc.props["repeat"][1])
 	if desc.props.has("no_focus"):
 		made.focus_mode = Control.FOCUS_NONE
 	if desc.props.has("absent"):
 		made.absent_when_refused = true
+	if desc.props.has("about"):
+		made.about = desc.props["about"]
 	if desc.props.has("current_while"):
 		made.current_while = desc.props["current_while"]
 	if desc.props.has("pending_while"):

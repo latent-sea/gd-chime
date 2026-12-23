@@ -122,5 +122,6 @@ func _get_minimum_size() -> Vector2:
 static func build(ui: RefCounted, desc: RefCounted, parent: Node) -> Control:
 	var made: Control = ui.primitive(&"grip").new(ui.chimes, ui.commands, ui.current_place(), desc.props["action"], desc.props["carries"], desc.props["down"], desc.props["folds"], desc.props["style"])
 	made.prompts = ui.prompts
+	made.register = ui.actions
 	ui.attach(made, parent, desc.facts)
 	return made

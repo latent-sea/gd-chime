@@ -1,6 +1,7 @@
 extends "../../face.gd"
 
 const Local := preload("local.gd")
+const Spoken := preload("../../spoken.gd")
 
 ## A local press: a face whose press sets a local, and does nothing else.
 ##
@@ -33,6 +34,17 @@ func _init(chimes: Chimes, in_region: StringName, local: Local, gives: Variant, 
 ## Whether this is the one chosen, or the thing turned on.
 func is_selected() -> bool:
 	return is_same(_local.read(), true) if _gives is Callable else _local.read() == _given()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_ACCESSIBILITY_UPDATE:
+		Spoken.told(self, Spoken.name_of(self, "", ""), true, is_selected(), pressed)
+
+
+## Drawn again, it may be the one chosen now: a screen reader is told again.
+func refresh() -> void:
+	super()
+	queue_accessibility_update()
 
 
 func pressed() -> void:

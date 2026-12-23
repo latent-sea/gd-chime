@@ -169,6 +169,14 @@ func absent_when_refused() -> RefCounted:
 	return self
 
 
+## What a pressable's action is about, words or a bound value reading them, for
+## a screen reader alone: a picture's press is then "Open the book: Emma"
+## (spoken.gd). Nothing of it is drawn.
+func about(words: Variant) -> RefCounted:
+	props["about"] = words
+	return self
+
+
 ## A pressable drawn current while this bound value holds, wherever its press
 ## goes: the flap of the file in front, which is a model's fact.
 func current_while(held: RefCounted) -> RefCounted:

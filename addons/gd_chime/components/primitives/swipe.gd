@@ -161,5 +161,6 @@ func _draw() -> void:
 static func build(ui: RefCounted, desc: RefCounted, parent: Node) -> Control:
 	var made: Control = ui.primitive(&"swipe").new(ui.chimes, ui.commands, ui.current_place(), desc.props["action"], desc.props["payload"], desc.props["sides"], desc.props["style"])
 	made.prompts = ui.prompts
+	made.register = ui.actions
 	ui.attach(made, parent, desc.facts)
 	return made

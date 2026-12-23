@@ -132,6 +132,7 @@ func _input(event: InputEvent) -> void:
 static func build(ui: RefCounted, desc: RefCounted, parent: Node) -> Control:
 	var made: Control = ui.primitive(&"key_capture").new(ui.chimes, ui.commands, ui.current_place(), desc.props["action"], desc.props["shown"], desc.props["asks"], desc.props["style"])
 	made.prompts = ui.prompts
+	made.register = ui.actions
 	if desc.props.has("rebinds"):
 		made.rebinds = desc.props["rebinds"]
 	ui.attach(made, parent, desc.facts)

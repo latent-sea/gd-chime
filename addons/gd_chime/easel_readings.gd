@@ -1,6 +1,7 @@
 extends Node
 
 const Touch := preload("touch.gd")
+const ByKeys := preload("by_keys.gd")
 
 ## What an easel reads to fit its canvas, read again every physics frame, and
 ## the easel fitted again as soon as any of it moves (easel.gd).
@@ -59,6 +60,8 @@ var last_refit: Dictionary = {}
 
 
 func _init(easel: Control) -> void:
+	# an easel is made: whether the reader is walking the focus is heard from here on (by_keys.gd)
+	ByKeys.told = true
 	_easel = easel
 	name = "EaselReadings"
 	process_mode = Node.PROCESS_MODE_ALWAYS

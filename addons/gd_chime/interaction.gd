@@ -2,6 +2,7 @@ extends Container
 
 const Touch := preload("touch.gd")
 const SlowPresses := preload("slow_presses.gd")
+const ByKeys := preload("by_keys.gd")
 
 ## What a person does to a control - with a mouse, a key or a pad: each arrives
 ## at one method named for what happened.
@@ -212,8 +213,8 @@ func _let_go() -> void:
 
 ## Tell the control, when whether its focus shows has changed.
 func _follow_focus() -> void:
-	# true only while focus shows: focus a click gave is held but hidden
-	var shown := has_focus(true)
+	# true only while focus shows to a reader walking it: focus a click gave is held but hidden (by_keys.gd)
+	var shown := has_focus(true) and ByKeys.is_walking()
 	if shown == _focus_shown:
 		return
 	_focus_shown = shown

@@ -1,0 +1,130 @@
+extends SceneTree
+
+## What must be true of the focus as a reader walks or points, and of what a screen reader is told of a press.
+##
+## gd-chime. MIT licensed; see the LICENCE file at the root of this folder.
+##
+## Run:  godot --headless --path <this folder> --script res://tests/test_by_keys.gd
+##
+## With no easel the engine's word stands: a control given the focus draws
+## it. Once an easel hears the window, a control given the focus draws
+## nothing until a key walks it, draws it then, and stops as a button of the
+## mouse or a finger goes down; typing and Enter change nothing (by_keys.gd).
+## A press is called the words it shows; one showing none, or a mark alone,
+## is called what its action does; one told what its action is about says
+## both, then what it shows; and breaks put between a word's letters are not
+## told (spoken.gd). A field is called what its line does. Page down moves a page by its room less
+## what is held over its top and an arrow's step, and again while held, End to
+## its foot, Page up and Home back; Home in a line typed into is the line's; and
+## a page asked to be left still stays (page_keys.gd).
+
+const Fixture := preload("res://tests/fixture.gd")
+const Themes := preload("res://addons/gd_chime/theme.gd")
+const ByKeys := preload("res://addons/gd_chime/by_keys.gd")
+const Verdict := preload("res://tests/verdict.gd")
+
+const BREAK := "\u200b"
+
+var _verdict := Verdict.new()
+
+
+func _init() -> void:
+	root.theme = Themes.new(Themes.NEUTRAL)
+	await process_frame
+	root.size = Vector2i(400, 400)
+	await _verdict.states(_the_focus_is_drawn_for_a_reader_walking_it_and_never_for_one_pointing)
+	await _verdict.states(_a_press_is_called_what_it_shows_or_what_it_does_and_what_that_is_about)
+	await _verdict.states(_page_keys_move_a_page_by_what_it_shows_and_leave_a_line_and_a_page_left_still_alone)
+	quit(_verdict.deliver(get_script()))
+
+
+func _key(code: Key) -> InputEventKey:
+	var event := InputEventKey.new()
+	event.keycode = code
+	event.pressed = true
+	return event
+
+
+func _the_focus_is_drawn_for_a_reader_walking_it_and_never_for_one_pointing() -> void:
+	var made := Fixture.new(root, {&"adds": "add one"})
+	made.answer([&"adds"])
+	made.ui.start(made.ui.app(&"app", [made.ui.pressable(&"adds", {}, [made.ui.text("Add")]).named(&"it")]))
+	var press: Control = made.ui.node_named(&"it")
+	press.grab_focus()
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	var landing := InputEventScreenTouch.new()
+	landing.pressed = true
+	var typed := _key(KEY_K)
+	var seen: Array = []
+	# each thing heard in turn, and how many boxes the press then draws: its own, and the focus over it
+	for heard: Variant in [null, "an easel", typed, _key(KEY_TAB), typed, _key(KEY_ENTER), click, typed, _key(KEY_DOWN), landing]:
+		if heard is String:
+			ByKeys.told = true
+			press.queue_redraw()
+		elif heard != null:
+			ByKeys.hears(heard, root)
+		await process_frame
+		await process_frame
+		seen.append(press.get_drawn().size())
+	_verdict.check(seen == [2, 1, 1, 2, 2, 2, 1, 1, 2, 1], "drawn with no easel, then only from a key that walks to a press of the mouse or a finger: %s" % [seen])
+	ByKeys.told = false
+	made.done()
+
+
+func _a_press_is_called_what_it_shows_or_what_it_does_and_what_that_is_about() -> void:
+	var made := Fixture.new(root, {&"adds": "add one", &"types": "name it"})
+	made.answer([&"adds", &"types"])
+	var ui := made.ui
+	var who := ui.bound(func() -> String: return "Emma")
+	var parts: Array = [ui.pressable(&"adds", {}, [ui.text("Go"), ui.text("on")]), ui.pressable(&"adds"), ui.pressable(&"adds", {}, [ui.text("+")]), ui.pressable(&"adds").about("Persuasion"),
+		ui.pressable(&"adds", {}, [ui.text("Bid")]).about(who), ui.pressable(&"adds", {}, [ui.text(BREAK.join(["E", "m", "m", "a"]))])]
+	# each named by its place among them
+	for at: int in parts.size():
+		parts[at].named(StringName("p%d" % at))
+	ui.start(ui.app(&"app", [ui.column(parts + [ui.field(&"types").named(&"line")])]))
+	await process_frame
+	var called: Array = range(parts.size()).map(func(at: int) -> String: return ui.node_named(StringName("p%d" % at)).get_spoken())
+	_verdict.check(called == ["Go, on", "add one", "add one: +", "add one: Persuasion", "add one: Emma, Bid", "Emma"], "each press called so: %s" % [called])
+	var line: Control = ui.node_named(&"line").find_children("*", "LineEdit", true, false)[0]
+	_verdict.check(line.accessibility_name == "name it", "and a line typed into, what it does: %s" % line.accessibility_name)
+	made.done()
+
+
+## A page 2000 high in a window of 400, the look's step 40: a room is 400, and Page down goes 360.
+func _page_keys_move_a_page_by_what_it_shows_and_leave_a_line_and_a_page_left_still_alone() -> void:
+	var made := Fixture.new(root, {&"types": "name it"})
+	made.answer([&"types"])
+	var ui := made.ui
+	var plan := func(room: Vector2, _on: Control) -> Dictionary:
+		return {"rects": [Rect2(0, 0, room.x, 2000), Rect2(0, 60, room.x, 40)], "types": [0, 0], "size": Vector2(room.x, 2000)}
+	ui.start(ui.app(&"app", [ui.planned([ui.surface(Themes.SURFACE), ui.field(&"types").named(&"line")], plan, &"Planned").named(&"page").grow()]))
+	await process_frame
+	await process_frame
+	var bar: ScrollBar = ui.node_named(&"page").bars()[0]
+	(ui.node_named(&"line").find_children("*", "LineEdit", true, false)[0] as LineEdit).release_focus()
+	var held := _key(KEY_PAGEDOWN)
+	held.echo = true
+	var seen: Array = []
+	# each key in turn, and how far down the page then stands
+	for key: InputEventKey in [_key(KEY_PAGEDOWN), held, _key(KEY_PAGEUP), _key(KEY_END), _key(KEY_PAGEDOWN), _key(KEY_HOME), _key(KEY_PAGEUP)]:
+		root.push_input(key)
+		await process_frame
+		seen.append(bar.value)
+	_verdict.check(seen == [360.0, 720.0, 360.0, 1600.0, 1600.0, 0.0, 0.0], "Page down, held, Page up, End, past it, Home, before it: %s" % [seen])
+	bar.value = 100.0
+	ui.node_named(&"line").start_typing()
+	await process_frame
+	root.push_input(_key(KEY_HOME))
+	await process_frame
+	_verdict.check(bar.value == 100.0, "Home in a line typed into moves its caret, not the page: %s" % bar.value)
+	root.push_input(_key(KEY_PAGEDOWN))
+	await process_frame
+	_verdict.check(bar.value == 460.0, "Page down there moves the page: %s" % bar.value)
+	ByKeys.left_still[&"app"] = true
+	root.push_input(_key(KEY_PAGEDOWN))
+	await process_frame
+	_verdict.check(bar.value == 460.0, "a page asked to be left still stays: %s" % bar.value)
+	ByKeys.left_still.erase(&"app")
+	made.done()

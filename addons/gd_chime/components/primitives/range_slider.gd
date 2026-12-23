@@ -141,5 +141,6 @@ func _draw() -> void:
 static func build(ui: RefCounted, desc: RefCounted, parent: Node) -> Control:
 	var made: Control = ui.primitive(&"range_slider").new(ui.chimes, ui.commands, ui.current_place(), desc.props["action"], desc.props["value"], desc.props["held"], desc.props["moving"], desc.props["shown"], desc.props["minimum"], desc.props["maximum"], desc.props["step"], desc.props["style"])
 	made.prompts = ui.prompts
+	made.register = ui.actions
 	ui.attach(made, parent, desc.facts)
 	return made
