@@ -4,7 +4,8 @@ extends SceneTree
 ## narrower than their widest word nor in more lines than they have words,
 ## and built where they have no width yet need the height they take at
 ## that word's width, never a letter to a line; they would most like one
-## line; a line starts them there and narrows them
+## line, and a hair (text.gd), so that wherever a row with room for them
+## centres them no rounding drops their last word; a line starts them there and narrows them
 ## evenly, and places them again as they are said again; dressed in another
 ## look they need what its font needs; a reason is the same, and one built
 ## to hold its line keeps it while it is empty; and words fitted by their
@@ -31,6 +32,8 @@ const OutsideSafe := preload("res://addons/gd_chime/outside_safe.gd")
 ## Words with one word far wider than the rest, which is the least they can be set at.
 const SAID := "a few short words and one unbreakable"
 const WIDEST := "unbreakable"
+## How near a width that asks a hair more than its one line stands to that line, in pixels: twice the hair (text.gd HAIR).
+const NEAR := 0.02
 ## The action a press here performs, refused with a reason to show.
 const ADDS := &"adds_a_crate"
 
@@ -43,6 +46,7 @@ func _init() -> void:
 	root.size = Vector2i(1600, 400)
 	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
 	await _verdict.states(_words_that_wrap_need_their_widest_word_across_and_would_take_one_line)
+	await _verdict.states(_with_room_for_their_line_no_place_drops_their_last_word)
 	await _verdict.states(_given_less_than_their_widest_word_they_stand_at_it_and_never_break_a_word)
 	await _verdict.states(_built_with_no_width_yet_they_need_the_height_they_take_at_their_widest_word)
 	await _verdict.states(_a_line_starts_words_that_wrap_on_one_line_and_narrows_them_evenly)
@@ -94,10 +98,33 @@ func _words_that_wrap_need_their_widest_word_across_and_would_take_one_line() ->
 	var label: Label = words.get_child(0)
 	var widest := _wide(label, WIDEST, 36)
 	_verdict.check(is_equal_approx(words.get_combined_minimum_size().x, widest), "words that wrap need their widest word across, never a pixel: %s for '%s' at %s" % [words.get_combined_minimum_size().x, WIDEST, widest])
-	_verdict.check(is_equal_approx(words.preferred_size().x, _wide(label, SAID, 36)), "and would most like all of them on one line: %s of %s" % [words.preferred_size().x, _wide(label, SAID, 36)])
+	_verdict.check(absf(words.preferred_size().x - _wide(label, SAID, 36)) < NEAR, "and would most like all of them on one line: %s of %s" % [words.preferred_size().x, _wide(label, SAID, 36)])
 	var plain: Control = made.ui.build(made.ui.text(SAID, Themes.WORDS), _host(Vector2(800, 200)))
 	await _a_frame_passes()
 	_verdict.check(plain.preferred_size() == plain.get_combined_minimum_size() and is_equal_approx(plain.get_combined_minimum_size().x, _wide(label, SAID, 36)), "words that do not wrap need and would take their one line: %s %s" % [plain.get_combined_minimum_size(), plain.preferred_size()])
+	made.done()
+
+
+## A press's words, a mark after them, centred at four hundred places in rows from a little wider than the words up. The engine
+## drops the last word to a second line where a label is a rounding under its one line, as Form's arrow was on a phone.
+func _with_room_for_their_line_no_place_drops_their_last_word() -> void:
+	var made := Fixture.new(root)
+	var hosts: Array = []
+	# each place, a third of a pixel wider and a little further along than the last
+	for at: int in 400:
+		var host := _host(Vector2(150.0 + at / 3.0, 100.0))
+		host.position.x = at * 1.7331
+		made.ui.build(made.ui.row([made.ui.text("Form ▾", Themes.WORDS).wraps()], Themes.CENTRED), host)
+		hosts.append(host)
+	await _a_frame_passes()
+	await _a_frame_passes()
+	var labels: Array = hosts.map(func(host: Control) -> Label: return host.find_children("*", "Label", true, false)[0])
+	var line := _wide(labels[0], "Form ▾", 36)
+	var dropped: Array = labels.filter(func(label: Label) -> bool: return label.get_line_count() > 1).map(func(label: Label) -> float: return label.size.x)
+	_verdict.check(line < 140.0 and dropped.is_empty(), "with room for their one line of %s at four hundred places, none drops its last word: %d did, at widths %s" % [line, dropped.size(), dropped.slice(0, 5)])
+	# each host let go
+	for host: Control in hosts:
+		host.free()
 	made.done()
 
 
@@ -126,12 +153,12 @@ func _a_line_starts_words_that_wrap_on_one_line_and_narrows_them_evenly() -> voi
 	var two: Control = made.ui.node_named(&"second")
 	var label: Label = one.get_child(0)
 	var lines := [_wide(label, first, 36), _wide(label, second, 36)]
-	_verdict.check(is_equal_approx(one.size.x, lines[0]) and is_equal_approx(two.size.x, lines[1]), "with room for both on one line, each stands on its one line: %s %s of %s" % [one.size.x, two.size.x, lines])
+	_verdict.check(absf(one.size.x - lines[0]) < NEAR and absf(two.size.x - lines[1]) < NEAR, "with room for both on one line, each stands on its one line: %s %s of %s" % [one.size.x, two.size.x, lines])
 	# room for two thirds of the two lines and the gap between them
 	host.size.x = (lines[0] + lines[1]) * 2.0 / 3.0 + 12.0
 	await _a_frame_passes()
 	var given: float = one.size.x / lines[0]
-	_verdict.check(is_equal_approx(given, two.size.x / lines[1]) and absf(given - 2.0 / 3.0) < 0.01, "with room for two thirds of them, each gives up the same share of its line: %s and %s" % [given, two.size.x / lines[1]])
+	_verdict.check(absf(given * lines[1] - two.size.x) < NEAR and absf(given - 2.0 / 3.0) < 0.01, "with room for two thirds of them, each gives up the same share of its line: %s and %s" % [given, two.size.x / lines[1]])
 	_verdict.check(one.size.x >= one.get_combined_minimum_size().x and two.size.x >= two.get_combined_minimum_size().x and (one.get_child(0) as Label).get_line_count() > 1, "and neither under its widest word, the first wrapped: %s %s" % [one.size.x, two.size.x])
 	host.free()
 	made.done()
@@ -150,7 +177,7 @@ func _said_again_with_the_same_widest_word_they_are_placed_again_at_their_new_li
 	model.set_value(&"words", "alphabetical a b c d e f g")
 	await _a_frame_passes()
 	await _a_frame_passes()
-	_verdict.check(is_equal_approx(before, _wide(label, "alphabetical a b", 36)) and is_equal_approx(words.size.x, _wide(label, "alphabetical a b c d e f g", 36)), "said again at the same widest word, the row places them again on their new one line: %s then %s" % [before, words.size.x])
+	_verdict.check(absf(before - _wide(label, "alphabetical a b", 36)) < NEAR and absf(words.size.x - _wide(label, "alphabetical a b c d e f g", 36)) < NEAR, "said again at the same widest word, the row places them again on their new one line: %s then %s" % [before, words.size.x])
 	host.free()
 	model.free()
 	made.done()

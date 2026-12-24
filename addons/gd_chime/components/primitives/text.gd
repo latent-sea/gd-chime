@@ -55,6 +55,9 @@ const WordMeasure := preload("word_measure.gd")
 ## and never for words changing - a line placing a row of words again asks
 ## and walks nothing.
 
+## What words that wrap would take over their one line, in pixels: more than laying them out may round away, and unseen.
+const HAIR := 0.01
+
 ## The one clock, handed in by the builder; none, and a bound style moving switches.
 var motion: Motion = null
 var _inking: Motion.Run = null  # its colour on the way from one kind's to another's
@@ -116,7 +119,8 @@ func preferred_size() -> Vector2:
 	var least := get_combined_minimum_size()
 	if _label.autowrap_mode == TextServer.AUTOWRAP_OFF:
 		return least
-	return Vector2(maxf(least.x, _measure.one_line(_label, _label.get_theme_font_size(&"font_size")) + _label.get_theme_stylebox(&"normal").get_minimum_size().x), least.y)
+	# and a hair: placed at a rounding under its one line, the engine drops its last word to a line of its own
+	return Vector2(maxf(least.x, _measure.one_line(_label, _label.get_theme_font_size(&"font_size")) + _label.get_theme_stylebox(&"normal").get_minimum_size().x + HAIR), least.y)
 
 
 ## Placed, words that wrap have what they need asked again at the width
