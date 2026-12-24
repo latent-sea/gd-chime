@@ -63,6 +63,9 @@ func _get_minimum_size() -> Vector2:
 ## What its piece would take for nothing in it to scroll: what it would
 ## take given all the room it wants, and down, all that every page inside it holds.
 func needs() -> Vector2:
+	# without its piece, as it may stand a frame while the app is built or taken down over frames: nothing
+	if get_child_count() == 0:
+		return Vector2.ZERO
 	var piece: Control = get_child(0)
 	var need := Preferred.of(piece)
 	# every page inside the piece, whose least counts only its padding: what it holds, all of it, added down
@@ -76,7 +79,8 @@ func _notification(what: int) -> void:
 	# looking each frame only while it is shown
 	if what == NOTIFICATION_ENTER_TREE or what == NOTIFICATION_VISIBILITY_CHANGED:
 		set_process(is_visible_in_tree())
-	if what != NOTIFICATION_SORT_CHILDREN:
+	# built or taken down over frames, it may stand a frame before its piece joins it, or after its piece is freed
+	if what != NOTIFICATION_SORT_CHILDREN or get_child_count() == 0:
 		return
 	var piece: Control = get_child(0)
 	var least := piece.get_combined_minimum_size()

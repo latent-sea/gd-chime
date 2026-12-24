@@ -46,6 +46,14 @@ static func written_text(path: String, text: String) -> Error:
 
 
 ## Whether the file at `path` is there but holds nothing: a write the engine said was stored that never reached the
-## disk, before this was used (the header). Such a file is not "nothing kept": it was something, and is lost.
+## disk, before this was used (the header). Such a file is not "nothing kept": it was something, and is lost. One that
+## cannot be opened is not known to be (shut()).
 static func emptied(path: String) -> bool:
-	return FileAccess.file_exists(path) and FileAccess.open(path, FileAccess.READ).get_length() == 0
+	var file := FileAccess.open(path, FileAccess.READ)
+	return file != null and file.get_length() == 0
+
+
+## Whether the file at `path` is there but cannot be opened now, as while another program holds it: what it holds is not
+## known, so nothing may be written over it on the word of a read that found nothing.
+static func shut(path: String) -> bool:
+	return FileAccess.file_exists(path) and FileAccess.open(path, FileAccess.READ) == null

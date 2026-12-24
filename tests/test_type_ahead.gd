@@ -3,7 +3,9 @@ extends SceneTree
 ## What must be true of the type-ahead picker and the narrowing behind it:
 ## typing narrows the options and the count, the options come from the
 ## bound source and follow it when it changes, a press picks the option's
-## value, and the whole picker is walked from the line down with the keys.
+## value, and the whole picker is walked from the line down with the keys;
+## and an option pressed in the frame a letter typed has taken it out of the
+## options, its row still standing, tells nobody anything.
 ##
 ## gd-chime. MIT licensed; see the LICENCE file at the root of this folder.
 ##
@@ -35,6 +37,7 @@ func _init() -> void:
 	await _verdict.states(_the_source_is_read_once_per_move_and_the_matching_once_per_keystroke)
 	await _verdict.states(_a_kept_first_option_stays_first_uncounted_the_count_waits_for_typing_and_the_chosen_is_current)
 	await _verdict.states(_a_long_option_wraps_its_row_growing_and_the_chosen_hidden_by_typing_lights_nothing)
+	await _verdict.states(_an_option_typed_away_and_pressed_in_the_same_frame_picks_nothing)
 	quit(_verdict.deliver(get_script()))
 
 
@@ -207,6 +210,31 @@ func _a_long_option_wraps_its_row_growing_and_the_chosen_hidden_by_typing_lights
 	await _a_frame_passes()
 	var lit: Array = _pressables(picker).filter(func(part: Pressable) -> bool: return part.get_state() == &"current")
 	_verdict.check(_pressables(picker).size() == 1 and lit.is_empty(), "the chosen option hidden by typing, nothing is drawn current: %d lit" % lit.size())
+	narrowing.free()
+	source.free()
+	made.done()
+
+
+func _an_option_typed_away_and_pressed_in_the_same_frame_picks_nothing() -> void:
+	var made := Fixture.new(root, {&"types": "type", &"picks": "pick"})
+	var ui := made.ui
+	var source := Fixture.Model.new(made.chimes, &"app")
+	source.set_value(&"items", _entries(WORDS))
+	source.answering = [&"picks"]
+	var narrowing := Narrowing.new(made.chimes, source.of(&"items"), 3)
+	made.commands.register(&"app", &"types", narrowing)
+	made.commands.register(&"app", &"picks", source)
+	ui.start(ui.app(&"app", [TypeAhead.make(ui, narrowing, &"types", &"picks").named(&"picker")]))
+	await _a_frame_passes()
+	var picker: Node = ui.node_named(&"picker")
+	var fig: Node = _pressables(picker)[2]
+	narrowing.told(&"types", {"line": "pea", "value": "pea"})
+	# no frame between: the row still stands, its option gone
+	fig.pressed()
+	_verdict.check(_texts(fig) == ["fig"] and source.told_actions.is_empty(), "an option no longer among them, pressed before its row has gone, picks nothing: %s" % [source.told_actions])
+	await _a_frame_passes()
+	_pressables(picker)[0].pressed()
+	_verdict.check(source.told_actions == [&"picks"], "and one still among them is picked as ever: %s" % [source.told_actions])
 	narrowing.free()
 	source.free()
 	made.done()

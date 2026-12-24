@@ -72,6 +72,8 @@ static func _option(ui: Ui, picks: StringName, option: Bound, then: StringName, 
 	# its words over a drawing of nothing as tall as the look's least_height, so a row of one line is never shorter
 	var held := ui.canvas(func(_on: Control, _nothing: Variant) -> void: pass, null, looks)
 	var made := ui.pressable(picks, carried, [ui.stack([held, ui.text(option.field("words"), Themes.FACE).wraps()])], looks).goes_to(then)
+	# typed away, its row stands until the next ring: a press then finds nothing to pick, and does nothing
+	made = made.pending_while(option.map(func(item: Variant) -> bool: return item == null))
 	return made if chosen == null else made.current_while(ui.bound(func() -> bool: return option.read() != null and chosen.read() == option.read()["value"]))
 
 

@@ -10,7 +10,11 @@ extends SceneTree
 ## it is taken down reach nothing and nothing is said out loud; its plan,
 ## whose pieces leave one by one, is never asked again; and the same app
 ## stood again beside it while it goes stands and answers its own presses,
-## the first still going.
+## the first still going; and an app whose pieces are laid out by what holds
+## them, joined to the tree one part a frame and taken down one part a frame,
+## so each holder stands a frame with nothing in it, says nothing out loud
+## (T-803: a holder's script asked its missing piece's size, which ends a
+## release build).
 ##
 ## A FRAME IS JUDGED BY THE WORK DONE IN IT, NOT BY THE CLOCK ON THE WALL,
 ## where the machine says (Linux: the main thread's time on a processor,
@@ -30,6 +34,7 @@ const Fixture := preload("res://tests/fixture.gd")
 const Verdict := preload("res://tests/verdict.gd")
 const Actions := preload("res://addons/gd_chime/actions.gd")
 const Desc := preload("res://addons/gd_chime/components/primitives/desc.gd")
+const Capped := preload("res://addons/gd_chime/components/primitives/capped.gd")
 
 const PRESSES := &"presses"
 ## Rows of the app's one big screen: each a press and a word its model's bell holds, thousands of nodes in all.
@@ -38,6 +43,10 @@ const ROWS := 400
 const ROW_TALL := 40.0
 ## The share of a frame the take-down may spend, in milliseconds.
 const BUDGET_MSEC := 4.0
+## Rows of a holder's one piece: more nodes than are joined or freed in one.
+const HELD_ROWS := 130
+## So small a share that one part is joined or freed a frame.
+const ONE_PART_MSEC := 0.0001
 const PATIENCE_FRAMES := 2000
 
 
@@ -63,6 +72,16 @@ class Big extends ChimeApp:
 		return ui.app(&"app", [ui.screen(&"home", [ui.planned(rows, plan, &"Planned").grow()], counter)])
 
 
+## An app whose one screen is `held` round a column of rows, more nodes than are joined or freed in one.
+class Holding extends ChimeApp:
+	var held: StringName
+
+	func describe() -> Desc:
+		var inside := ui.column(range(HELD_ROWS).map(func(row: int) -> Desc: return ui.text("row %d" % row)))
+		var piece: Desc = ui.capped(ui.scroll(inside), &"SheetPlace", Capped.SPANS, Capped.NEEDS) if held == &"capped" else ui.page_scroll(inside) if held == &"page_scroll" else ui.scroll(ui.when(ui.bound(func() -> bool: return true), inside))
+		return ui.app(&"app", [ui.screen(&"home", [ui.stack([piece, ui.text("beside")]).grow()])])
+
+
 ## Hears everything said out loud as an error.
 class Hearing extends Logger:
 	var said: Array[String] = []
@@ -83,6 +102,7 @@ func _init() -> void:
 	await process_frame
 	await _verdict.states(_a_big_app_let_go_is_taken_down_a_share_of_each_frame_and_all_of_it_freed)
 	await _verdict.states(_the_same_app_stood_again_while_the_first_goes_stands_and_answers_its_own)
+	await _verdict.states(_a_holder_standing_a_frame_with_nothing_in_it_says_nothing)
 	OS.remove_logger(_hearing)
 	quit(_verdict.deliver(get_script()))
 
@@ -188,3 +208,32 @@ func _the_same_app_stood_again_while_the_first_goes_stands_and_answers_its_own()
 	_verdict.check(_hearing.said.size() == heard, "with nothing said out loud: %s" % [_hearing.said.slice(heard)])
 	again.queue_free()
 	await process_frame
+
+
+func _a_holder_standing_a_frame_with_nothing_in_it_says_nothing() -> void:
+	# each kind that lays out the one piece it holds
+	for held: StringName in [&"capped", &"page_scroll", &"when"]:
+		var app := Holding.new()
+		app.held = held
+		app.builds_over_msec = ONE_PART_MSEC
+		app.set_anchors_preset(Control.PRESET_FULL_RECT)
+		var heard := _hearing.said.size()
+		root.add_child(app)
+		var frames := 0
+		# frames until all of it has joined and the reader has arrived
+		while app.driver.get_top().is_empty() and frames < PATIENCE_FRAMES:
+			await process_frame
+			frames += 1
+		_verdict.check(frames > HELD_ROWS and frames < PATIENCE_FRAMES and _hearing.said.size() == heard,
+			"%s joined before what it holds says nothing: %d frames, %s" % [held, frames, _hearing.said.slice(heard)])
+		heard = _hearing.said.size()
+		app.visible = false
+		app.process_mode = Node.PROCESS_MODE_DISABLED
+		app.let_go(ONE_PART_MSEC)
+		frames = 0
+		# frames until it is gone
+		while is_instance_valid(app) and frames < PATIENCE_FRAMES:
+			await process_frame
+			frames += 1
+		_verdict.check(frames > HELD_ROWS and not is_instance_valid(app) and _hearing.said.size() == heard,
+			"%s let go after what it held says nothing: %d frames, %s" % [held, frames, _hearing.said.slice(heard)])

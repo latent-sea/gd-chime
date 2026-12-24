@@ -63,9 +63,12 @@ func _notification(what: int) -> void:
 		_by_hand = true
 	if what != NOTIFICATION_SORT_CHILDREN:
 		return
-	var held: Control = get_child(0)
 	# the scroll's laying out has run, and an offset it put back there follows the focus as the pad does (scroll.gd)
 	_by_hand = _by_hand and not _followed
+	# built or taken down over frames, it may stand a frame before what it holds joins it, or after that is freed
+	if get_child_count() == 0:
+		return
+	var held: Control = get_child(0)
 	var down := _kept.get_offset().y
 	var focus := get_viewport().gui_get_focus_owner()
 	# the focus on something it holds, followed: shown whole, of which only the move down stands
