@@ -25,7 +25,7 @@ extends SceneTree
 ## rect once it has one; a key an app takes never reaches the host, one no
 ## app takes does, and a key goes to the app holding the window's one focus
 ## (the engine keeps one, across every viewport in the window) and to no
-## other, whose open pop-up it never closes - and a click on an app's bare
+## other, whose open pop-up it never closes, nor to one hidden, whose keys the app shown hears - and a click on an app's bare
 ## ground leaves that focus where it was; a keyboard carry walks the targets of its own app and its own
 ## layer, never the other app's and never those under an open pop-up; the
 ## locale is the game's, followed by every app whoever sets it; and the bus
@@ -157,6 +157,7 @@ func _init() -> void:
 	await _verdict.states(_an_app_coming_back_or_moved_is_one_app_not_two_and_one_gone_holds_nothing)
 	await _verdict.states(_a_rect_of_no_width_or_no_height_fits_nothing_and_says_nothing)
 	await _verdict.states(_a_key_an_app_takes_never_reaches_the_host_one_no_app_takes_does_and_only_the_focused_app_hears_it)
+	await _verdict.states(_a_hidden_app_leaves_the_keys_to_the_one_shown_whether_it_took_the_focus_before_or_after)
 	await _verdict.states(_a_keyboard_carry_never_lands_in_the_other_app_or_under_an_open_pop_up)
 	await _verdict.states(_the_locale_is_the_game_s_and_every_app_follows_it_whoever_sets_it)
 	await _verdict.states(_the_bus_is_the_game_s_read_by_both_apps_and_a_choice_in_one_is_heard_in_both)
@@ -383,6 +384,27 @@ func _a_key_an_app_takes_never_reaches_the_host_one_no_app_takes_does_and_only_t
 	await _key(KEY_SPACE)
 	_verdict.check(_yard.counter.told_actions == [PRESSES] and _stall.counter.told_actions == [PRESSES, PRESSES] and _host.spaces == 0, "the focus moved to the yard's press, Space presses it and nothing else: %s %s %d" % [_yard.counter.told_actions, _stall.counter.told_actions, _host.spaces])
 	_verdict.check(_host_state()["metas"] == before["metas"], "and which app held the focus is the floor's to keep, never the window's: %s" % [_host_state()["metas"]])
+	_done()
+
+
+## As a game stood up ready behind a front door is, and one left for the door again: the door must hear the keys both times.
+func _a_hidden_app_leaves_the_keys_to_the_one_shown_whether_it_took_the_focus_before_or_after() -> void:
+	await _hosting()
+	await _apps()
+	var press: Control = _stall.ui.node_named(&"press")
+	press.grab_focus()
+	press.release_focus()
+	_yard.visible = false
+	(_yard.ui.node_named(&"press") as Control).grab_focus()
+	await _key(KEY_P)
+	_verdict.check(_stall.counter.told_actions == [PRESSES] and _yard.counter.told_actions.is_empty(), "the hidden yard's press took the focus, and the stall, which held it last of the apps shown, hears its own key: %s %s" % [_stall.counter.told_actions, _yard.counter.told_actions])
+	_yard.visible = true
+	(_yard.ui.node_named(&"press") as Control).release_focus()
+	await _key(KEY_P)
+	_verdict.check(_yard.counter.told_actions == [PRESSES] and _stall.counter.told_actions == [PRESSES], "shown with the focus on its press, the yard is the app that held it last, and hears its key alone: %s %s" % [_yard.counter.told_actions, _stall.counter.told_actions])
+	_yard.visible = false
+	await _key(KEY_P)
+	_verdict.check(_stall.counter.told_actions == [PRESSES, PRESSES] and _yard.counter.told_actions == [PRESSES], "the yard hidden again, the stall hears its key again: %s %s" % [_stall.counter.told_actions, _yard.counter.told_actions])
 	_done()
 
 

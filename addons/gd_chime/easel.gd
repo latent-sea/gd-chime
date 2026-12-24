@@ -31,33 +31,28 @@ const ByKeys := preload("by_keys.gd")
 ## theme is a size on every screen. A pointer reaches the easel under it, and
 ## the container forwards it, so nothing about pressing changes.
 ##
-## NEVER SMALLER THAN THE LOOK SAYS IS READABLE. A phone has a desk's pixels
-## in a hand's width, so a canvas only fitted to it is drawn a fifth the
-## size. The look names the least a base pixel may measure on the screen,
-## `least_pixel_um` under the type Shape, in thousandths of a millimetre;
-## where fitting would draw it smaller the canvas is drawn at that, and so
-## holds fewer base pixels than the base. Pixels become millimetres by the
-## screen's dots to the inch, which `reads_dpi` answers: the engine's own,
-## until a host that knows its screen better sets another. A look that names
-## none is only fitted. How big a base pixel is drawn on the glass is said on
-## the viewport for every finger's target (touch.gd: PIXEL_UM, pressable.gd).
+## NEVER SMALLER THAN THE LOOK SAYS IS READABLE. A phone has a desk's pixels in a hand's width, so a canvas only
+## fitted to it is drawn a fifth the size. The look names the least a base pixel may measure on the screen,
+## `least_pixel_um` under the type Shape, in thousandths of a millimetre; where fitting would draw it smaller the
+## canvas is drawn at that, and so holds fewer base pixels than the base. Pixels become millimetres by the screen's
+## dots to the inch, which `reads_dpi` answers: the engine's own, until a host that knows its screen better sets
+## another. A look that names none is only fitted. How big a base pixel is drawn on the glass is said on the
+## viewport for every finger's target (touch.gd: PIXEL_UM, pressable.gd).
 ##
 ## OR IN REAL MILLIMETRES, NEVER FITTED: a look naming `um_per_pixel` under Shape has a base pixel drawn that real
 ## size, times the system's zoom (`reads_zoom`, 1 until a host sets another) and scale_by; the canvas holds what the
 ## rect has room for, so a big screen shows more, never the same larger. The least, fit and floor go unused.
 ##
-## A KEY GOES TO THE APP HOLDING THE FOCUS. The engine keeps one focus across
-## every viewport in a window, gives a key to the viewport holding it, and
-## offers one that viewport leaves untaken to every other container's
-## viewport before the host (measured on 4.6.2). So a key or a pad button
-## goes on to the canvas only while a control here holds that focus - or,
-## while nothing in the window holds it, while a control here held it last,
-## since a focused control hidden or freed must not leave its app deaf. One
-## this app takes is handled and never reaches the host, one it leaves goes
-## on to the game, and another app never hears it. Which app held the focus
-## last in a window is the floor's own to keep, never the window's, so
-## nothing outside an app notices it. The easel takes no focus itself, so a
-## click on the canvas's bare ground leaves the focus where it was.
+## A KEY GOES TO THE APP HOLDING THE FOCUS. The engine keeps one focus across every viewport in a window, gives a
+## key to the viewport holding it, and offers one that viewport leaves untaken to every other container's viewport
+## before the host (measured on 4.6.2). So a key or a pad button goes on to the canvas only while a control here
+## holds that focus - or, while nothing in the window holds it, while a control here held it last, since a focused
+## control hidden or freed must not leave its app deaf. A HIDDEN APP IS PASSED OVER: one that takes the focus while
+## hidden, stood up ready behind another, or is hidden after, leaves the keys to the app shown that held it last.
+## One this app takes is handled and never reaches the host, one it leaves goes on to the game, and another app
+## never hears it. Which app held the focus last in a window is the floor's own to keep, never the window's, so
+## nothing outside an app notices it. The easel takes no focus itself, so a click on the canvas's bare ground leaves
+## the focus where it was.
 ##
 ## TURNING SWAPS THE BASE. A rect on its end drawn at a landscape base would
 ## be fitted by the width, every word shrunk to a stamp; so the base turns
@@ -103,9 +98,8 @@ const HEIGHT := "display/window/size/viewport_height"
 ## The look's type naming the least a base pixel may measure on the screen, the gutter, the corners and the floor.
 const REAL_SIZE := &"Shape"
 
-## By each window, the easel whose canvas held its focus last, both by
-## instance id: one entry a window, however many apps come and go in it.
-static var _held_last: Dictionary = {}
+## By each window, the easels whose canvases have held its focus, the last to at the end, all by instance id; one freed goes as the next is told.
+static var _held: Dictionary = {}
 
 ## The viewport the canvas is drawn in, at the rect's real pixels.
 var viewport := SubViewport.new()
@@ -181,18 +175,24 @@ func _propagate_input_event(event: InputEvent) -> bool:
 	if event is InputEventMouse or event is InputEventScreenTouch or event is InputEventScreenDrag or event is InputEventGesture:
 		return true
 	var nowhere := get_viewport().gui_get_focus_owner() == null
-	return is_visible_in_tree() and (viewport.gui_get_focus_owner() != null or (nowhere and _held_last.get(get_window().get_instance_id()) == get_instance_id()))
+	return is_visible_in_tree() and (viewport.gui_get_focus_owner() != null or (nowhere and _held_last() == get_instance_id()))
+
+
+## Of the apps shown in this window, the one whose canvas held its focus last; 0 where none has.
+func _held_last() -> int:
+	var shown: Array = _held.get(get_window().get_instance_id(), []).filter(func(id: int) -> bool: return is_instance_id_valid(id) and (instance_from_id(id) as Control).is_visible_in_tree())
+	return 0 if shown.is_empty() else shown.back()
 
 
 ## A control of this app took the window's focus: this is the app that held it last, and its page follows it, one walked inside following its own part (by_keys.gd).
 func _focused(on: Control) -> void:
 	if not on.is_in_group(ByKeys.WALKED_INSIDE): ByKeys.follow(on, Rect2(Vector2.ZERO, on.size))
-	_held_last[get_window().get_instance_id()] = get_instance_id()
+	var window := get_window().get_instance_id()
+	_held[window] = _held.get(window, []).filter(func(id: int) -> bool: return is_instance_id_valid(id) and id != get_instance_id()) + [get_instance_id()]
 
 
 ## Entering the tree, the project's base read - so settings a host applied in
-## its own _ready, before it added this, are the base - and the canvas fitted
-## to the rect it comes in with; resized, fitted again.
+## its own _ready, before it added this, are the base - and the canvas fitted to the rect it comes in with; resized, again.
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_ENTER_TREE:
 		_base = Vector2i(ProjectSettings.get_setting(WIDTH), ProjectSettings.get_setting(HEIGHT))
