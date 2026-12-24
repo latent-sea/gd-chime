@@ -131,12 +131,13 @@ static func _over_frames(held: WeakRef, tree: SceneTree, budget_msec: float) -> 
 		builder = null
 
 
-## The next parts joined in order until `budget_msec` is spent; all joined, the app started, unless it was dropped.
+## The next parts joined in order, one at least, until `budget_msec` is spent; all joined, the app started, unless it was dropped.
 ## Whether all have joined.
 func _joined_a_share(budget_msec: float) -> bool:
 	var began := Time.get_ticks_usec()
-	# each part in turn while the share lasts
-	while _at < _joins.size() and Time.get_ticks_usec() - began < budget_msec * 1000.0:
+	var first := _at
+	# each part in turn while the share lasts, the first however small the share, so every frame brings it nearer built
+	while _at < _joins.size() and (_at == first or Time.get_ticks_usec() - began < budget_msec * 1000.0):
 		_join(_joins[_at])
 		_at += 1
 	if _at < _joins.size():

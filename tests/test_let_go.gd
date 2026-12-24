@@ -14,7 +14,10 @@ extends SceneTree
 ## them, joined to the tree one part a frame and taken down one part a frame,
 ## so each holder stands a frame with nothing in it, says nothing out loud
 ## (T-803: a holder's script asked its missing piece's size, which ends a
-## release build).
+## release build); and a share too small for one part still joins and frees
+## one each frame, so an app is always built, and always gone, in the end: a
+## frame that took none where its two readings of the clock fell in two
+## microseconds never built one on a slower machine (24 Dec).
 ##
 ## A FRAME IS JUDGED BY THE WORK DONE IN IT, NOT BY THE CLOCK ON THE WALL,
 ## where the machine says (Linux: the main thread's time on a processor,
@@ -103,6 +106,7 @@ func _init() -> void:
 	await _verdict.states(_a_big_app_let_go_is_taken_down_a_share_of_each_frame_and_all_of_it_freed)
 	await _verdict.states(_the_same_app_stood_again_while_the_first_goes_stands_and_answers_its_own)
 	await _verdict.states(_a_holder_standing_a_frame_with_nothing_in_it_says_nothing)
+	await _verdict.states(_a_share_of_nothing_still_joins_and_frees_a_part_each_frame)
 	OS.remove_logger(_hearing)
 	quit(_verdict.deliver(get_script()))
 
@@ -237,3 +241,30 @@ func _a_holder_standing_a_frame_with_nothing_in_it_says_nothing() -> void:
 			frames += 1
 		_verdict.check(frames > HELD_ROWS and not is_instance_valid(app) and _hearing.said.size() == heard,
 			"%s let go after what it held says nothing: %d frames, %s" % [held, frames, _hearing.said.slice(heard)])
+
+
+func _a_share_of_nothing_still_joins_and_frees_a_part_each_frame() -> void:
+	var app := Holding.new()
+	app.held = &"capped"
+	app.builds_over_msec = ONE_PART_MSEC
+	app.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_child(app)
+	var parts: int = app._joining._joins.size()
+	var shares := 0
+	# shares of nothing, given one after another until it is built, or more of them than it has parts
+	while not app._joining.is_built() and shares <= parts:
+		app._joining._joined_a_share(0.0)
+		shares += 1
+	# the first move made
+	await process_frame
+	_verdict.check(parts > HELD_ROWS and shares == parts and not app.driver.get_top().is_empty(),
+		"a share of nothing joins a part each time, and the app is built and started: %d parts in %d shares" % [parts, shares])
+	app.visible = false
+	app.process_mode = Node.PROCESS_MODE_DISABLED
+	app.let_go(0.0)
+	var frames := 0
+	# frames until it is gone
+	while is_instance_valid(app) and frames < PATIENCE_FRAMES:
+		await process_frame
+		frames += 1
+	_verdict.check(frames > HELD_ROWS and not is_instance_valid(app), "and a share of nothing takes it down a part a frame until it is gone: %d frames" % frames)

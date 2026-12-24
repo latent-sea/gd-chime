@@ -60,8 +60,10 @@ static func over_frames(app: Node, canvas: Node, jobs: Node, chimes: RefCounted,
 	# a frame at a time: the walk taken on until the frame's share is spent
 	while piece < built.size() or not walking.is_empty():
 		var began := Time.get_ticks_usec()
-		# each step while the share lasts: the next piece begun, into the next child of the deepest node, or that node put in order
-		while (piece < built.size() or not walking.is_empty()) and Time.get_ticks_usec() - began < budget_msec * 1000.0:
+		var stepped := false
+		# each step while the share lasts, one at least: the next piece begun, into the next child of the deepest node, or that node put in order
+		while (piece < built.size() or not walking.is_empty()) and (not stepped or Time.get_ticks_usec() - began < budget_msec * 1000.0):
+			stepped = true
 			if walking.is_empty():
 				walking.append(_entered(built[piece], order, chimes))
 				piece += 1
@@ -83,8 +85,9 @@ static func over_frames(app: Node, canvas: Node, jobs: Node, chimes: RefCounted,
 	# a frame at a time: parts freed in order until the frame's share is spent
 	while next < order.size():
 		var began := Time.get_ticks_usec()
-		# each part in turn while the share lasts; one freed by another part as it went is already gone
-		while next < order.size() and Time.get_ticks_usec() - began < budget_msec * 1000.0:
+		var first := next
+		# each part in turn while the share lasts, one at least; one freed by another part as it went is already gone
+		while next < order.size() and (next == first or Time.get_ticks_usec() - began < budget_msec * 1000.0):
 			if is_instance_valid(order[next]):
 				order[next].free()
 			next += 1
