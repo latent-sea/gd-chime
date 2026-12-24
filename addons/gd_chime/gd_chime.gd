@@ -45,7 +45,7 @@ class_name GdChime
 ##   Lane, Orders, Outbox, Panels, Fetched, Connection, Documents, Drills,
 ##   ImageLoads, Measures, OpenMenu, PacedNotices, Provisional, Reminders,
 ##   RollingSeries, Rollup, SettingsFile, SaveShape, Stream, Taken,
-##   Thresholds, Throttle, ViewBehind.
+##   Thresholds, Throttle, ViewBehind, WholeFile.
 ## - The recipes (gd_chime_recipes.gd): what a screen is made of - Shell,
 ##   Panes, Tabs, AdaptiveNav, NavControl, AppBar, Page, Sheet, Drawer, QuickView,
 ##   DrillDown, ContextMenu, CommandPalette, Confirm, Hint, Moment,
@@ -149,6 +149,7 @@ const SettingsFile := preload("settings_file.gd")
 const Stream := preload("stream.gd")
 const TableModels := preload("table_models.gd")
 const Throttle := preload("throttle.gd")
+const WholeFile := preload("whole_file.gd")
 
 ## --- the one call: what the framework needs of a project, set on request ---
 const _NeededSettings := preload("needed_settings.gd")

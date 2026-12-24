@@ -240,6 +240,7 @@ A name without the mark is a constant, usable as a type and inside a `const`.
 - `Stream` - A stream: the events a source pushes, handed to the models that take them once a frame, for as long as a place's stay lasts - held while the reader has it paused, and caught up on as it resumes.
 - `TableModels` - Everything a large table stands on, made together in one region: the rows' view and its query, the long list of its places, the picks and the cursor, the columns shown, the edits and the cell being edited, the filters, and whether the view is behind its rows - so an application hands over rows and columns and gets a table whose every model already answers the table's recipe (data_grid.gd).
 - `Throttle` - Whatever is asked for any number of times in a frame, done once: at the end of the frame it was first asked in, no oftener than a token of the look - PACED - or once the asking has rested for one - SETTLED.
+- `WholeFile` - A file written whole, or not at all: what an application keeps between runs that a write cut short must never spoil - its settings, a list, a sign-in.
 
 ### the vocabulary: what describes, beside the builder
 

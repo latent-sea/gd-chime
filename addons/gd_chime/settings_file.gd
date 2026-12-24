@@ -30,7 +30,9 @@ extends "controller.gd"
 ## same here).
 ##
 ## WHAT A WRITE GUARANTEES. The file is written whole to <file>.writing
-## beside it, its folder made first where it is not there yet, then renamed
+## beside it, its folder made first where it is not there yet, measured on
+## the disk (whole_file.gd: a full disk's write is said to be stored when it
+## is not), then renamed
 ## over it with the engine's DirAccess.rename, which replaces an existing
 ## file on Windows (checked on 4.6.2): a write that stops part way - the
 ## process killed, the disk full, the rename refused - leaves the file as
@@ -49,6 +51,7 @@ extends "controller.gd"
 ## write as the application is freed - the models may be gone by then, so
 ## a change in the very frame the window closes is the one thing not kept.
 
+const WholeFile := preload("whole_file.gd")
 var _path: String
 var _held: Dictionary = {}  # what the file holds, section by section: as read, then as last written
 var _kept: Dictionary = {}  # section -> the model that keeps it
@@ -118,17 +121,9 @@ func write() -> void:
 	# every model kept, its section as it saves it, over what the file held
 	for section: String in _kept:
 		_held[section] = _kept[section].saved()
-	var writing := _path + ".writing"
 	# the folder made first, since a file cannot be opened in one that is not there - a fresh user:// holds none of the application's
 	DirAccess.make_dir_recursive_absolute(_path.get_base_dir())
-	var file := FileAccess.open(writing, FileAccess.WRITE)
-	if file == null:
-		push_error("the settings could not be written to %s: %s; it holds what it held" % [writing, error_string(FileAccess.get_open_error())])
-		return
-	var whole := file.store_string(JSON.stringify(_held, "\t"))
-	file.close()
-	var error := DirAccess.rename_absolute(writing, _path) if whole else ERR_FILE_CANT_WRITE
-	if error == OK:
-		return
-	DirAccess.remove_absolute(writing)
-	push_error("the settings could not be written to %s: %s; it holds what it held" % [_path, error_string(error)])
+	# whole or not at all (whole_file.gd): on a full disk the engine says a small write was stored when it was not
+	var error := WholeFile.written_text(_path, JSON.stringify(_held, "\t"))
+	if error != OK:
+		push_error("the settings could not be written to %s: %s; it holds what it held" % [_path, error_string(error)])
