@@ -45,6 +45,7 @@ func _init() -> void:
 	await _verdict.states(_drawn_across_it_follows_the_finger_and_shows_what_letting_go_will_do)
 	await _verdict.states(_let_go_past_the_share_it_does_it_once_and_slides_back)
 	await _verdict.states(_let_go_short_it_does_nothing_and_springs_back)
+	await _verdict.states(_armed_and_the_touch_cancelled_by_the_system_it_does_nothing_and_springs_back)
 	await _verdict.states(_refused_it_springs_back_saying_why)
 	await _verdict.states(_a_way_with_no_action_is_not_taken)
 	await _verdict.states(_a_tap_presses_it_and_a_finger_drawn_down_scrolls_the_list)
@@ -144,6 +145,30 @@ func _let_go_past_the_share_it_does_it_once_and_slides_back() -> void:
 	motion.step(2.0)
 	motion.step(2.0)
 	_verdict.check(out < -800.0 and row.get_slid() == 0.0, "it slides on out and, still standing, back in: %s then %s" % [out, row.get_slid()])
+	_done()
+
+
+## Drawn past the share and armed, then the touch cancelled by the system -
+## a call, a system gesture - not lifted: nothing is done, and it springs
+## back (code review 4, item 3: the action ran though the finger never let go).
+func _armed_and_the_touch_cancelled_by_the_system_it_does_nothing_and_springs_back() -> void:
+	await _standing()
+	var row := _row(5)
+	var motion := _made.ui.motion
+	motion.still = false
+	motion.by_hand = true
+	await _drawn(row, [Vector2(-200, 0), Vector2(-300, 0), Vector2(-300, 0)], false)
+	var armed := row.is_armed()
+	var cancelled := InputEventScreenTouch.new()
+	cancelled.position = root.get_final_transform() * row.get_global_rect().get_center()
+	cancelled.pressed = false
+	cancelled.canceled = true
+	Input.parse_input_event(cancelled)
+	await process_frame
+	motion.step(2.0)
+	motion.step(2.0)
+	_verdict.check(armed and _model.told_actions.is_empty(), "armed, the touch cancelled, nothing is done: %s" % [_model.told_actions])
+	_verdict.check(row.get_slid() == 0.0, "and it springs back: %s" % row.get_slid())
 	_done()
 
 

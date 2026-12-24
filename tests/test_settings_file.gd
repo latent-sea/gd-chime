@@ -86,6 +86,8 @@ func _init() -> void:
 	await _verdict.states(_a_second_run_finds_every_model_as_the_first_left_it)
 	await _verdict.states(_a_section_no_model_kept_goes_back_out_as_it_came_in)
 	await _verdict.states(_a_write_that_fails_before_its_rename_leaves_the_file_as_it_was)
+	await _verdict.states(_a_write_that_failed_is_tried_again_and_the_change_kept)
+	await _verdict.states(_a_change_in_the_frame_the_window_is_asked_to_close_is_written)
 	_clear()
 	await _verdict.states(_a_file_that_is_not_settings_is_moved_aside_said_and_never_written_over)
 	_clear()
@@ -172,6 +174,39 @@ func _a_write_that_fails_before_its_rename_leaves_the_file_as_it_was() -> void:
 	var again := Run.new(root)
 	_verdict.check(again.panels.folded(&"outer").read() == Panels.NEITHER, "the next run finds the file as it last stood whole: %s" % [again.panels.saved()])
 	again.done()
+
+
+## A write refused (a folder where .writing goes), then the way cleared: a
+## second on, it is written with the change, said once however often it
+## failed meanwhile (code review 4, item 1: a change was lost to one refusal).
+func _a_write_that_failed_is_tried_again_and_the_change_kept() -> void:
+	var run := Run.new(root)
+	var folded_before: StringName = run.panels.folded(&"outer").read()
+	DirAccess.make_dir_absolute(WRITING)
+	var said := _hearing.said.size()
+	run.panels.told(&"folds_the_list", {})
+	await process_frame
+	await process_frame
+	await create_timer(1.3).timeout
+	_verdict.check(_hearing.said.size() == said + 1, "refused twice over a second, said once: %s" % [_hearing.said.slice(said)])
+	DirAccess.remove_absolute(WRITING)
+	await create_timer(1.3).timeout
+	var written: Variant = JSON.parse_string(FileAccess.get_file_as_string(PATH))
+	_verdict.check(written is Dictionary and written["panels"] == run.panels.saved() and run.panels.folded(&"outer").read() != folded_before, "the way cleared, it is written with the change a second on: %s" % [written])
+	_verdict.check(not run.file.is_processing(), "and, written, it asks for no more frames")
+	run.done()
+
+
+## The list folded or unfolded and the window asked to close in the same
+## frame, before that frame ends: the change is in the file as the close is asked.
+func _a_change_in_the_frame_the_window_is_asked_to_close_is_written() -> void:
+	var run := Run.new(root)
+	var before: Variant = JSON.parse_string(FileAccess.get_file_as_string(PATH))
+	run.panels.told(&"folds_the_list", {})
+	root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+	var written: Variant = JSON.parse_string(FileAccess.get_file_as_string(PATH))
+	_verdict.check(written is Dictionary and written["panels"] == run.panels.saved() and written["panels"] != before["panels"], "asked to close, the change is written at once: %s" % [written])
+	run.done()
 
 
 func _a_file_that_is_not_settings_is_moved_aside_said_and_never_written_over() -> void:

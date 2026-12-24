@@ -80,6 +80,13 @@ func _ready() -> void:
 	set_process(false)
 
 
+## Entering the tree with an ask waiting from before it stood there: the frame's end that ask missed comes now (code
+## review 4, item 10: one ask out of the tree held the throttle due, and it never did the deed again).
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_ENTER_TREE and _due and _settles_by == &"":
+		_end_of_frame.call_deferred()
+
+
 ## Asked for: done at the end of this frame, as the pace ends, or once the
 ## asking has rested - once, however many times it is asked before then.
 func ask() -> void:
@@ -101,6 +108,7 @@ func is_due() -> bool:
 func forget() -> void:
 	_stop_waiting()
 	_due = false
+	set_process(false)
 
 
 ## The settling wait begun again from now, so each ask puts the deed further off.

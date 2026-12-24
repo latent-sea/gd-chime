@@ -31,9 +31,14 @@ their names: the n parts hold every test once, so whoever can run several at a
 time runs them all and waits for less. Each part wants a copy of this folder of
 its own, since the engine writes its cache into the folder it runs in.
 
-Deliberately absent: no timing, no choosing tests by name, no parallel running
-within a part, and no retries. A flaky test is a defect to find, not a thing to
-run twice.
+A test that runs longer than TIMEOUT is stopped and counted failed, so one
+that hangs fails the run instead of holding it for ever; and what a test prints
+is read as UTF-8 with anything that is not put in as a replacement character,
+so a stray byte never stops the report (code review 4, item 15).
+
+Deliberately absent: no timing beyond that bound, no choosing tests by name, no
+parallel running within a part, and no retries. A flaky test is a defect to
+find, not a thing to run twice.
 """
 
 from __future__ import annotations
@@ -44,6 +49,9 @@ from pathlib import Path
 
 # the flag that spawns the engine without a console window; absent, and nothing, off Windows
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+
+# the longest one test may run, in seconds, before it is stopped and failed: the slowest suite takes about a minute
+TIMEOUT = 600
 
 # lines the engine prints when a script failed rather than ran; an exit code alone misses these
 FAILURE_MARKS = ("SCRIPT ERROR", "Parse Error", "Failed to load", "Cannot open file")
@@ -78,17 +86,25 @@ def main() -> int:
     failed: list[str] = []
     # one process each, so a test cannot be affected by what another declared
     for test in tests:
-        run = subprocess.run(
-            [str(engine), "--headless", "--path", str(root), "--script", str(test.resolve())],
-            capture_output=True,
-            text=True,
-            # no console window for the engine: run from a scheduler, it would open one per test
-            creationflags=NO_WINDOW,
-        )
-        said = run.stdout + run.stderr
+        try:
+            run = subprocess.run(
+                [str(engine), "--headless", "--path", str(root), "--script", str(test.resolve())],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=TIMEOUT,
+                # no console window for the engine: run from a scheduler, it would open one per test
+                creationflags=NO_WINDOW,
+            )
+            said, code = run.stdout + run.stderr, run.returncode
+        except subprocess.TimeoutExpired as stopped:
+            # what it printed before it was stopped, read as the finished output is
+            printed = b"".join(part for part in (stopped.stdout, stopped.stderr) if isinstance(part, bytes)).decode("utf-8", "replace")
+            said, code = printed + f"\nstopped after {TIMEOUT} seconds: it did not finish", 1
         complained = complaints(said)
         errored = any(mark in said for mark in FAILURE_MARKS) or complained
-        passed = run.returncode == 0 and f"PASSED {test.stem}" in said and not errored
+        passed = code == 0 and f"PASSED {test.stem}" in said and not errored
 
         print(f"{'PASS' if passed else 'FAIL'}  {test.stem}")
         if not passed:

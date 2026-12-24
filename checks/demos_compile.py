@@ -39,6 +39,8 @@ def main() -> int:
         [str(engine), "--headless", "--path", str(root), "--script", str(loader.resolve())],
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         # no console window for the engine: run from a scheduler, it would open one
         creationflags=NO_WINDOW,
     )

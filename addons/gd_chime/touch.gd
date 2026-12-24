@@ -25,7 +25,7 @@ const MenuTarget := preload("components/primitives/menu_target.gd")
 ## control it came down on - the engine's hovered control, which the
 ## emulated press has just moved there - and every thing holding it, nearest
 ## first, that TAKES A FINGER (the group TAKES, answering takes_finger(axis,
-## travel), finger_moved(travel, relative) and finger_ended(velocity)). Once
+## travel), finger_moved(travel, relative) and finger_ended(velocity, cancelled)). Once
 ## it has moved past the look's SLOP, the way it went first - ACROSS or DOWN,
 ## whichever it went further - is its axis for good, and the nearest of them
 ## that takes it on that axis has the whole gesture: every move and the
@@ -206,7 +206,7 @@ func _ended(canceled: bool) -> void:
 		if now - one[0] <= RECENT:
 			moved += one[1]
 			since = minf(since, one[0])
-	holder.finger_ended(Vector2.ZERO if canceled or now <= since else moved / maxf(now - since, 1.0 / 60.0))
+	holder.finger_ended(Vector2.ZERO if canceled or now <= since else moved / maxf(now - since, 1.0 / 60.0), canceled)
 
 
 ## The finger down inside a menu's target, and the look holding a long

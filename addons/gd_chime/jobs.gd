@@ -23,7 +23,11 @@ const FrameBudget := preload("frame_budget.gd")
 ## refused out loud, because the caller controls how much it submits.
 ##
 ## Before a waiting job starts, the frame budget is asked. While it says the
-## frame is not being met, nothing new starts and what is running finishes.
+## frame is not being met, nothing new starts and what is running finishes -
+## except that WITH NOTHING RUNNING, THE FIRST WAITING JOB STARTS WHATEVER THE
+## BUDGET, so work always moves: on a machine that never meets the frame a page
+## waiting on its second job waited for ever (desktop-build, 23 Dec: Browse's
+## Seasons "Reading the shared world..." at 16 frames a second).
 ## A task on the pool cannot be interrupted, so backing off means not
 ## starting the next one, and a job is kept the size of a phase for that
 ## reason.
@@ -128,8 +132,8 @@ func get_waiting() -> int:
 func _start_waiting() -> void:
 	if _inline:
 		return
-	# every waiting job for which there is room and budget, in order
-	while _running.size() < _ceiling and not _waiting.is_empty() and not _budget.is_over():
+	# every waiting job for which there is room and budget, in order: the first of them whatever the budget while none runs
+	while _running.size() < _ceiling and not _waiting.is_empty() and (_running.is_empty() or not _budget.is_over()):
 		var job: Dictionary = _waiting.pop_front()
 		var slot: Array = [null]
 		# the worker fills the slot and touches nothing else; the wait is the handover

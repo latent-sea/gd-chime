@@ -54,6 +54,7 @@ func _init() -> void:
 	await _verdict.states(_go_is_the_one_move_into_the_app_a_pop_up_not_up_the_layer_on_top_or_the_panel)
 	await _verdict.states(_a_place_entered_with_a_parameter_is_one_of_its_kind_and_the_history_keeps_which)
 	await _verdict.states(_back_and_forward_across_entries_leaves_every_entry_s_parameters_as_walked)
+	await _verdict.states(_back_across_an_entry_that_differs_only_by_its_parameter_is_a_move_and_never_refused)
 	await _verdict.states(_an_overlay_raised_notes_its_opener_and_lowered_hands_the_focus_back)
 	await _verdict.states(_overlays_stack_and_lower_one_at_a_time_onto_the_one_beneath)
 	await _verdict.states(_the_panel_changes_nothing_beneath)
@@ -371,6 +372,21 @@ func _back_and_forward_across_entries_leaves_every_entry_s_parameters_as_walked(
 	var forward := Chart.transition(CHART, back_again["state"], Events.Event.go(&"notes", 2))
 	var forward_again := Chart.transition(CHART, forward["state"], Events.Event.go(&"coins", 3))
 	_verdict.check(forward_again["state"]["history_params"] == walked and back["state"]["history_params"] == walked.slice(0, 2), "forward again, every entry is as walked: %s" % [forward_again["state"]["history_params"]])
+
+
+## The coins entered with no parameter, then the same coins as 1: Back from
+## the coins as 1 lands on the coins as they were entered, and Back again on
+## the home - each a move, never "Already at coins", and no later Back
+## refused for it (code review 4, item 2).
+func _back_across_an_entry_that_differs_only_by_its_parameter_is_a_move_and_never_refused() -> void:
+	var home: Dictionary = _arrive(_at([]), [&"app", &"content", &"home"])["state"]
+	var plain := Chart.transition(CHART, home, Events.Event.go(&"coins"))
+	var one := Chart.transition(CHART, plain["state"], Events.Event.go(&"coins", 1))
+	var back := Chart.transition(CHART, one["state"], Events.Event.back())
+	_verdict.check(back["refusal"] == null and not back["state"]["params"].has(&"coins") and back["state"]["path"] == COINS, "Back from the coins as 1 lands on the coins with no parameter, a move: %s %s %s" % [back["refusal"], back["state"]["params"], back["state"]["path"]])
+	_verdict.check(not back["effects"].is_empty(), "and the coins are entered again with what they were entered with: %d effects" % back["effects"].size())
+	var back_again := Chart.transition(CHART, back["state"], Events.Event.back())
+	_verdict.check(back_again["refusal"] == null and back_again["state"]["path"] == [&"app", &"content", &"home"], "and Back again lands on the home: %s %s" % [back_again["refusal"], back_again["state"]["path"]])
 
 
 func _places_walked_through_are_added_to_the_history_as_arrivals_would_add_them_and_nothing_else_moves() -> void:

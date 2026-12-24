@@ -116,7 +116,8 @@ static func transition(chart: Dictionary, state: Dictionary, event: Events.Event
 			behind["history_params"] = state["history_params"].slice(0, -1)
 			behind["history_ids"] = state["history_ids"].slice(0, -1)
 			behind["params"] = behind["history_params"].back().duplicate()
-			return _arrive(chart, behind, behind["history"].back())
+			# the parameters it leaves handed in, so an entry behind that differs only by them is a move, never "Already at"
+			return _arrive(chart, behind, behind["history"].back(), state["params"])
 		Events.Kind.LOWER: return _lower(chart, state, event.place)
 	return _forget(state)
 

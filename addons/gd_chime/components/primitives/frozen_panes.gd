@@ -216,8 +216,8 @@ func finger_moved(travel: Vector2, relative: Vector2) -> void:
 	_body.finger_moved(travel, relative)
 
 
-func finger_ended(velocity: Vector2) -> void:
-	_body.finger_ended(velocity)
+func finger_ended(velocity: Vector2, cancelled: bool) -> void:
+	_body.finger_ended(velocity, cancelled)
 
 
 ## A wheel or a pad's pan on the heads, the labels or the corner, passed up

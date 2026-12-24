@@ -39,7 +39,7 @@ class Taker extends Control:
 	func finger_moved(travel: Vector2, relative: Vector2) -> void:
 		said.append([&"moved", travel, relative])
 
-	func finger_ended(velocity: Vector2) -> void:
+	func finger_ended(velocity: Vector2, _cancelled: bool) -> void:
 		said.append([&"ended", velocity])
 
 

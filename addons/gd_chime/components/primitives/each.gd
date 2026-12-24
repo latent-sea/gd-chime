@@ -92,6 +92,9 @@ func _notification(what: int) -> void:
 		_ui.chimes.stop_all(self)
 		_ui.chimes.drop_region(_region)
 	if what == NOTIFICATION_PRE_SORT_CHILDREN:
+		# a piece freed under this by an app's take-down, the deepest first with this still standing (take_down.gd), let go of
+		for key: Variant in _pieces.keys().filter(func(standing: Variant) -> bool: return not is_instance_valid(_pieces[standing])):
+			_pieces.erase(key)
 		_reorder.about_to_place(_pieces)
 	if what == NOTIFICATION_SORT_CHILDREN:
 		if _changed and is_visible_in_tree():

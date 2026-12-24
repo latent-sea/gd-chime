@@ -81,9 +81,10 @@ func finger_moved(travel: Vector2, _relative: Vector2) -> void:
 	_slid(clampf(travel.x, -size.x, size.x) if _sides.has(towards) else 0.0)
 
 
-## Let go: armed, its side's action is asked of the door; otherwise, or refused, it springs back.
-func finger_ended(_velocity: Vector2) -> void:
-	if not is_armed():
+## Let go: armed, its side's action is asked of the door; otherwise, refused, or the touch cancelled by the system - a
+## call, a system gesture - it springs back, nothing asked (code review 4, item 3).
+func finger_ended(_velocity: Vector2, cancelled: bool) -> void:
+	if cancelled or not is_armed():
 		_drive(0.0, Callable())
 		return
 	var side := RIGHT if _offset > 0.0 else LEFT

@@ -100,7 +100,7 @@ func _init() -> void:
 	await _verdict.states(_frames_keep_passing_on_main_while_the_pool_holds_cores)
 	await _verdict.states(_with_the_pool_disabled_the_same_batch_lands_one_a_frame_in_order)
 	await _verdict.states(_stop_waits_a_running_job_out_and_delivers_nothing_after)
-	await _verdict.states(_while_the_budget_says_over_nothing_starts_and_what_is_running_lands)
+	await _verdict.states(_while_the_budget_says_over_one_job_runs_at_a_time_and_none_waits_for_ever)
 	await _verdict.states(_an_answer_may_submit_more_and_nothing_is_lost)
 	await _verdict.states(_it_is_off_the_engines_list_while_nothing_is_out)
 	await _verdict.states(_the_pool_belongs_to_the_global_region)
@@ -309,7 +309,11 @@ func _stop_waits_a_running_job_out_and_delivers_nothing_after() -> void:
 ## starts; what is already running still lands; and when the budget is
 ## within again, the waiting start. The budget is driven over by burning the
 ## main thread, and brought back by stopping.
-func _while_the_budget_says_over_nothing_starts_and_what_is_running_lands() -> void:
+## Over the budget for good - a machine that never meets the frame - with
+## room for two: what is submitted waits while one runs, and as each lands the
+## next starts, one at a time, so every job lands (desktop-build, 23 Dec: a
+## page waiting on its second job waited for ever at 16 frames a second).
+func _while_the_budget_says_over_one_job_runs_at_a_time_and_none_waits_for_ever() -> void:
 	var made := _made(2, 4, false)
 	var pool: Jobs = made["pool"]
 	var budget: FrameBudget = made["budget"]
@@ -319,16 +323,17 @@ func _while_the_budget_says_over_nothing_starts_and_what_is_running_lands() -> v
 	burner.ms = BURN_MS
 	await _until(func() -> bool: return budget.is_over())
 
-	pool.submit(_hold_then.bind(20, 2), catcher.take.bind(2))
+	pool.submit(_hold_then.bind(150, 2), catcher.take.bind(2))
+	pool.submit(_hold_then.bind(20, 3), catcher.take.bind(3))
 	await _frames(4)
 
-	_verdict.check(pool.get_waiting() == 1, "a job submitted while over waits, though there is room")
+	_verdict.check(pool.get_waiting() == 2, "jobs submitted while over wait while one runs, though there is room: %d waiting" % pool.get_waiting())
 	await _until(func() -> bool: return catcher.order.size() >= 1)
-	_verdict.check(catcher.order == [1] and budget.is_over(), "the job already running landed, while still over")
-	_verdict.check(pool.get_waiting() == 1, "and the waiting one still has not started")
+	await _frames(2)
+	_verdict.check(catcher.order == [1] and budget.is_over() and pool.get_waiting() == 1, "the running job landed while still over, and with none running the next started, the last still waiting: %s, %d waiting" % [catcher.order, pool.get_waiting()])
+	await _until(func() -> bool: return catcher.order.size() >= 3)
+	_verdict.check(catcher.order == [1, 2, 3] and budget.is_over(), "and one at a time every job landed, the budget still over: %s" % [catcher.order])
 	burner.ms = 0
-	await _until(func() -> bool: return catcher.order.size() >= 2)
-	_verdict.check(not budget.is_over(), "within again, the waiting one started and landed")
 	await _done(made)
 
 

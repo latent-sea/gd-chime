@@ -37,7 +37,11 @@ extends "controller.gd"
 ## file on Windows (checked on 4.6.2): a write that stops part way - the
 ## process killed, the disk full, the rename refused - leaves the file as
 ## it was, and one that fails is said out loud, its .writing removed, and
-## the run goes on. What is NOT guaranteed: whether the engine replaces the
+## the run goes on - and A WRITE THAT FAILED IS TRIED AGAIN, once a second
+## while it keeps failing (said out loud once, not each second), and once more
+## as the window is asked to close or the application is sent to the
+## background, so a change is not lost to a moment the disk refused it (code
+## review 4, item 1). What is NOT guaranteed: whether the engine replaces the
 ## file in one step is the engine's, not ours; and nothing is forced to the
 ## disk before the rename, so after a power cut the file holds either write
 ## only as far as the operating system's own journal keeps it.
@@ -57,6 +61,8 @@ var _held: Dictionary = {}  # what the file holds, section by section: as read, 
 var _kept: Dictionary = {}  # section -> the model that keeps it
 var _due: bool = false  # whether a section moved since the file was last written
 var _left: bool = false  # whether an unreadable file could not be moved aside, so nothing may be written over it
+var _retry_at: int = 0  # the tick, in ms, before which a write that failed is not tried again
+var _failing: bool = false  # whether the last write failed, so the next failure is not said again
 
 
 func _init(chimes: Chimes, path: String) -> void:
@@ -108,16 +114,25 @@ func _saved_moved(section: String, model: Object) -> void:
 
 
 func _process(_delta: float) -> void:
+	if Time.get_ticks_msec() < _retry_at:
+		return
 	write()
-	set_process(false)
+	set_process(_due)
+
+
+## The window asked to close, or the application sent to the background: written now, while the models stand, as
+## they save now - a change in this very frame has not yet rung, so it is written whether or not one is due.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
+		_due = true
+		write()
 
 
 ## The file written now, what it held with every kept section over its own,
-## if anything moved since it was last written.
+## if anything moved since it was last written; still due where it failed.
 func write() -> void:
 	if not _due or _left:
 		return
-	_due = false
 	# every model kept, its section as it saves it, over what the file held
 	for section: String in _kept:
 		_held[section] = _kept[section].saved()
@@ -125,5 +140,16 @@ func write() -> void:
 	DirAccess.make_dir_recursive_absolute(_path.get_base_dir())
 	# whole or not at all (whole_file.gd): on a full disk the engine says a small write was stored when it was not
 	var error := WholeFile.written_text(_path, JSON.stringify(_held, "\t"))
-	if error != OK:
-		push_error("the settings could not be written to %s: %s; it holds what it held" % [_path, error_string(error)])
+	if error == OK:
+		_due = false
+		_failing = false
+		return
+	_failed("the settings could not be written to %s: %s; it holds what it held, and the write is tried again" % [_path, error_string(error)])
+
+
+## A write failed: still due, tried again a second on, and said out loud only as the first of a run of failures.
+func _failed(why: String) -> void:
+	_retry_at = Time.get_ticks_msec() + 1000
+	if not _failing:
+		push_error(why)
+	_failing = true

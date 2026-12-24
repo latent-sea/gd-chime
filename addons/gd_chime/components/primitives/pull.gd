@@ -88,9 +88,9 @@ func finger_moved(travel: Vector2, _relative: Vector2) -> void:
 
 
 ## Let go: armed, the refresh through the door - taken, it stays open until
-## it lands; refused or short, it closes.
-func finger_ended(_velocity: Vector2) -> void:
-	if _phase.read() == ARMED and _ui.commands.dispatch(_region, _action, {}) == null:
+## it lands; refused, short, or the touch cancelled by the system, it closes, nothing asked.
+func finger_ended(_velocity: Vector2, cancelled: bool) -> void:
+	if not cancelled and _phase.read() == ARMED and _ui.commands.dispatch(_region, _action, {}) == null:
 		_refreshing_now()
 		return
 	_phase.set_value(RESTING)

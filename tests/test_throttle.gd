@@ -37,6 +37,8 @@ func _init() -> void:
 	await _verdict.states(_paced_it_is_done_no_oftener_than_the_cadence_and_the_last_ask_is_kept)
 	await _verdict.states(_settled_it_waits_for_the_asking_to_rest_and_forgotten_is_never_done)
 	await _verdict.states(_asked_nothing_it_does_nothing_and_does_not_process)
+	await _verdict.states(_asked_out_of_the_tree_it_is_done_once_it_stands_there_and_after)
+	await _verdict.states(_forgotten_while_it_waits_for_its_cadence_it_stops_processing)
 	quit(_verdict.deliver(get_script()))
 
 
@@ -129,4 +131,37 @@ func _asked_nothing_it_does_nothing_and_does_not_process() -> void:
 	_now += CADENCE * 4
 	await process_frame
 	_verdict.check(deeds.size() == 1, "asked nothing, nothing is done: %d" % deeds.size())
+	throttle.free()
+
+
+
+## Asked while out of the tree, then put there: the deed is done as it
+## enters, and asks after are done as ever (code review 4, item 10: the one
+## ask out of the tree held it due, and it never did the deed again).
+func _asked_out_of_the_tree_it_is_done_once_it_stands_there_and_after() -> void:
+	var deeds: Array = []
+	var throttle := Throttle.new(func() -> void: deeds.append(_now))
+	throttle.clock = func() -> int: return _now
+	throttle.ask()
+	await process_frame
+	root.add_child(throttle)
+	await process_frame
+	_verdict.check(deeds.size() == 1, "asked out of the tree, done once it stands there: %d" % deeds.size())
+	throttle.ask()
+	await process_frame
+	_verdict.check(deeds.size() == 2, "and asked again, done again: %d" % deeds.size())
+	throttle.free()
+
+
+## A paced ask waiting for its cadence, then forgotten: it asks for no more frames.
+func _forgotten_while_it_waits_for_its_cadence_it_stops_processing() -> void:
+	var deeds: Array = []
+	var throttle := _made(deeds, {paced_by = Throttle.CADENCE})
+	throttle.ask()
+	await process_frame
+	throttle.ask()
+	await process_frame
+	var waiting := throttle.is_processing()
+	throttle.forget()
+	_verdict.check(waiting and not throttle.is_processing() and not throttle.is_due(), "waiting for its cadence it processes; forgotten, it stops: %s then %s" % [waiting, throttle.is_processing()])
 	throttle.free()

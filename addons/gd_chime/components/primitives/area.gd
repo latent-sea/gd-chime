@@ -198,7 +198,7 @@ func finger_moved(_travel: Vector2, relative: Vector2) -> void:
 	_finger.moved(relative / _area.get_line_height())
 
 
-func finger_ended(velocity: Vector2) -> void:
+func finger_ended(velocity: Vector2, _cancelled: bool) -> void:
 	_finger.ended(velocity / _area.get_line_height())
 
 

@@ -16,8 +16,9 @@ extends SceneTree
 ## gone frees one, the rest standing; a handle finds its item by key once
 ## an array; only a piece whose item changed reads it again; a hundred
 ## pieces re-reading on one bell walk the array a few times, not once a
-## piece; and an item replaced or moved inside the very array the model
-## hands back is re-read as it is.
+## piece; an item replaced or moved inside the very array the model
+## hands back is re-read as it is; and a piece freed from outside, as an
+## app's take-down frees the deepest first, is let go of, shown or hidden.
 
 const Fixture := preload("res://tests/fixture.gd")
 const Bound := preload("res://addons/gd_chime/components/primitives/bound.gd")
@@ -51,6 +52,7 @@ func _init() -> void:
 	await _verdict.states(_keyed_a_sort_keeps_the_focus_the_typed_line_and_the_kept_side_with_their_item)
 	await _verdict.states(_keyed_an_item_added_builds_one_piece_and_one_gone_frees_one_and_the_rest_stand)
 	await _verdict.states(_keyed_an_item_come_and_gone_within_one_frame_leaves_nothing_to_arrive)
+	await _verdict.states(_keyed_a_piece_freed_from_outside_is_let_go_of_shown_or_hidden)
 	await _verdict.states(_keyed_a_handle_finds_its_item_by_key_once_an_array_not_once_a_read)
 	await _verdict.states(_keyed_only_the_piece_whose_item_changed_reads_it_again)
 	await _verdict.states(_keyed_a_hundred_pieces_re_reading_on_one_bell_walk_the_array_about_once)
@@ -261,6 +263,31 @@ func _keyed_an_item_come_and_gone_within_one_frame_leaves_nothing_to_arrive() ->
 	model.set_value(&"items", KEYED.duplicate(true))
 	await _a_frame_passes()
 	_verdict.check(_hearing.script_errors == before and each.get_count() == 3 and each.piece_for(4) == null, "come and gone in one frame, nothing is left to arrive and nothing is said: %d errors, %d pieces" % [_hearing.script_errors - before, each.get_count()])
+	each.free()
+	model.free()
+	made.done()
+
+
+## An app taken down frees what it built the deepest first, a share of a
+## frame at a time, its holders still standing (take_down.gd): a piece
+## freed under the each so is let go of as the each next places what is
+## left, shown or hidden, and nothing is said of a freed piece.
+func _keyed_a_piece_freed_from_outside_is_let_go_of_shown_or_hidden() -> void:
+	var made := Fixture.new(root)
+	var model := Fixture.Model.new(made.chimes)
+	model.set_value(&"items", KEYED.duplicate(true))
+	var each := _keyed(made, model)
+	made.ui.motion.still = false
+	await _a_frame_passes()
+	var before := _hearing.script_errors
+	each.piece_for(1).free()
+	await _a_frame_passes()
+	var shown := [_hearing.script_errors - before, each.get_count()]
+	each.hide()
+	each.piece_for(2).free()
+	await _a_frame_passes()
+	_verdict.check(shown == [0, 2] and _hearing.script_errors == before and each.get_count() == 1 and each.piece_for(3) != null,
+		"a piece freed from outside, shown and then hidden: let go of with nothing said: shown %s, hidden %d errors, %d pieces" % [shown, _hearing.script_errors - before, each.get_count()])
 	each.free()
 	model.free()
 	made.done()
