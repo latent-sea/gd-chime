@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Marks := preload("marks.gd")
+
 ## The project settings the framework relies on: which of them a project
 ## lacks, said in words, and setting them for a project that asks.
 ##
@@ -27,6 +29,9 @@ extends RefCounted
 ## it never saves project.godot, which is the editor's to write. An app reads
 ## the base as it enters the tree (easel.gd), so a host's own _ready may call
 ## it and then add the app, with no autoload.
+##
+## apply() ALSO GIVES THE DEFAULT FONT THE MARKS IT HAS NOT, arrows, a tick and a cross (marks.gd), so none is drawn
+## from a font only some machines have. missing() says nothing of them: an app without them is drawn as it was.
 ##
 ## Deliberately absent: a check of the renderer or the audio buses, which
 ## the framework does without; and the input map's other actions, which
@@ -89,6 +94,7 @@ static func apply(window: Window) -> void:
 		var button := InputEventJoypadButton.new()
 		button.button_index = ACCEPTS
 		InputMap.action_add_event(ACCEPT, button)
+	Marks.join()
 
 
 ## Whether the accept action holds any pad button now, as the input map runs it.
