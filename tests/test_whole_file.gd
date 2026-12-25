@@ -7,7 +7,8 @@ extends SceneTree
 ##   - (T-898) a replace cut short at any step is taken up by the next read: the file's last whole aside with the next
 ##     beside it reads as the next, the last alone reads as the last, and a first write cut short (only what was being
 ##     written beside) reads as no file; a last whole left aside beside a file that is there is cleared, not read; a
-##     rename that fails removes nothing it wrote, as on Windows the old file may already be gone; a file removed leaves
+##     rename that fails removes nothing it wrote, as on Windows the old file may already be gone; a whole cut short
+##     that cannot be put back in place is not written over, and the write says it failed; a file removed leaves
 ##     nothing a read could take up again; the last whole is copied aside, not moved, and a copy that cannot be made
 ##     stops the write with the file as it was; stopped between any two of a write's steps, the file reads as the old
 ##     or the new, never as nothing; and a writer killed at random moments while it writes over and over leaves a
@@ -67,6 +68,7 @@ func _init() -> void:
 	await _verdict.states(_a_file_holding_nothing_is_emptied_and_no_other)
 	await _verdict.states(_a_replace_cut_short_is_taken_up_by_the_next_read)
 	await _verdict.states(_a_rename_that_fails_removes_nothing_it_wrote)
+	await _verdict.states(_a_whole_that_cannot_be_put_back_is_not_written_over)
 	if OS.has_feature("linux"):
 		await _verdict.states(_a_copy_aside_that_fails_stops_the_write)
 	await _verdict.states(_stopped_between_any_two_steps_it_reads_old_or_new)
@@ -171,6 +173,18 @@ func _a_rename_that_fails_removes_nothing_it_wrote() -> void:
 	var said := WholeFile.written_text(blocked, "the only copy")
 	_verdict.check(said != OK, "a write whose rename fails says so: %s" % error_string(said))
 	_verdict.check(FileAccess.get_file_as_string(blocked + WholeFile.WRITING) == "the only copy", "and what it wrote is still beside, not removed")
+
+
+func _a_whole_that_cannot_be_put_back_is_not_written_over() -> void:
+	# a replace cut short, its next whole beside, where a folder at the file's name refuses the rename back
+	var stuck := FOLDER.path_join("stuck.json")
+	DirAccess.make_dir_recursive_absolute(stuck.path_join("in_the_way"))
+	_made("stuck.json" + WholeFile.KEPT, "older")
+	_made("stuck.json" + WholeFile.WRITING, "newest")
+	var said := WholeFile.written_text(stuck, "next")
+	_verdict.check(said != OK, "a write that cannot first put a whole cut short back says so: %s" % error_string(said))
+	_verdict.check(FileAccess.get_file_as_string(stuck + WholeFile.WRITING) == "newest" and FileAccess.get_file_as_string(stuck + WholeFile.KEPT) == "older",
+		"and writes nothing over it: the next whole and the last are still beside, as they were: %s" % FileAccess.get_file_as_string(stuck + WholeFile.WRITING))
 
 
 func _a_file_removed_leaves_nothing_to_take_up() -> void:

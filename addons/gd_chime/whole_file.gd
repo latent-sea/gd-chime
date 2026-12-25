@@ -20,6 +20,9 @@ extends RefCounted
 ## short before anything is read, and removed() removes what a write leaves beside a file first, so nothing taken up
 ## brings a removed file back.
 ##
+## A FILE IS WRITTEN AND READ ON ONE THREAD. A read's take-up is for a write that was cut short; on another thread it
+## would move or remove the files of a write going on.
+##
 ## A write that fails removes nothing it wrote: on Windows the file there may already be gone, the new one the only copy.
 ## What is left beside is taken up, or written over by the next write.
 ##
@@ -56,9 +59,12 @@ static func _taken_up(path: String) -> String:
 
 
 ## `bytes` written whole at `path` (an absolute path or user://), over what it held, or not at all: OK, or why not, the
-## file left as it was or its last whole kept aside to be taken up. Its folder must be there.
+## file left as it was or its last whole kept aside to be taken up. Its folder must be there. A whole cut short that
+## cannot be put back in place is not written over: the write fails, and it waits beside to be taken up.
 static func written(path: String, bytes: PackedByteArray) -> Error:
-	_taken_up(path)
+	var at := _taken_up(path)
+	if at != "" and at != path:
+		return ERR_FILE_CANT_WRITE
 	var beside := path + WRITING
 	var file := FileAccess.open(beside, FileAccess.WRITE)
 	if file == null:
