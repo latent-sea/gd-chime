@@ -3,6 +3,7 @@ extends Container
 const Motion := preload("../../motion.gd")
 const Outgoing := preload("outgoing.gd")
 const Themes := preload("../../theme.gd")
+const WholeBorder := preload("../../whole_border.gd")
 const Inset := preload("inset.gd")
 const Styled := preload("styled.gd")
 const Bound := preload("bound.gd")
@@ -134,7 +135,7 @@ func _draw() -> void:
 	if _moves:
 		_drawn_at = motion.time
 		panel.time = motion.time
-	draw_style_box(panel, Rect2(Vector2.ZERO, size))
+	draw_style_box(WholeBorder.of(panel, self), Rect2(Vector2.ZERO, size))
 
 
 ## Its content sits inside the panel's padding: as much room as any part needs, plus the padding.

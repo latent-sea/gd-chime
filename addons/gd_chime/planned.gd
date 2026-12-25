@@ -3,6 +3,7 @@ extends Container
 const ScrollFinger := preload("components/primitives/scroll_finger.gd")
 const PlannedBars := preload("components/primitives/planned_bars.gd")
 const Touch := preload("touch.gd")
+const WholeBorder := preload("whole_border.gd")
 ## The group every planned is in, so one laying out never reaches into another's words: those are its own plan's.
 const PLANNED := &"gd_chime_planned"
 
@@ -30,7 +31,6 @@ const PLANNED := &"gd_chime_planned"
 ## drawn over the pieces, so a piece scrolled into its room never hides it, and so is the square where both meet
 ## (planned_bars.gd). The arrows step by the look's `step`; a wheel steps the same, and a finger pans it (touch.gd).
 ## A FINGER ON A BAR IS THE BAR'S (touch.gd HOLDS): its thumb drags alone, never panned, so a list let go stays there.
-##
 ## ITS LEAST IS WHAT IT IS BUILT WITH, nothing unless a height of its own is given - a bar's: it takes the room it is
 ## given and never asks for more, since whatever it holds that does not fit scrolls inside it. It clips what it holds
 ## only while it scrolls, so a ground may reach past it.
@@ -223,7 +223,7 @@ func _notification(what: int) -> void:
 
 func _draw() -> void:
 	if _laid.has("ground"):
-		draw_style_box(get_theme_stylebox(&"ground", _look), _laid["ground"])
+		draw_style_box(WholeBorder.of(get_theme_stylebox(&"ground", _look), self), _laid["ground"])
 
 
 func _gui_input(event: InputEvent) -> void:
