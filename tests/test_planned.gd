@@ -18,7 +18,9 @@ extends SceneTree
 ## changed while it was hidden has it asked again; a field's typed
 ## words are drawn at the plan's size, as a label's are; and a planned inside
 ## another keeps its own words' sizes when the one round it lays out again,
-## leaving that piece's words to its kind (Ian, 2026-11-06: a nested plan's
+## leaving that piece's words to its kind; and with no room at all it shows no
+## bar, whether it never had any or lost it, and comes back scrolled where it
+## was as its room does (T-852: a sheet with no rows drew two bars) (Ian, 2026-11-06: a nested plan's
 ## words went small for a moment as an entry was picked).
 ##
 ## gd-chime. MIT licensed; see the LICENCE file at the root of this folder.
@@ -59,6 +61,7 @@ func _init() -> void:
 	await _verdict.states(_hidden_it_comes_back_scrolled_where_it_was_left)
 	await _verdict.states(_a_field_s_typed_words_are_drawn_at_the_plan_s_size)
 	await _verdict.states(_a_planned_inside_another_keeps_its_words_sizes_as_the_outer_lays_out_again)
+	await _verdict.states(_with_no_room_it_shows_no_bar_and_keeps_where_it_is_scrolled)
 	quit(_verdict.deliver(get_script()))
 
 
@@ -102,6 +105,29 @@ func _each_piece_stands_at_the_plan_s_rect_at_its_type_size() -> void:
 	host.size = Vector2(500, 400)
 	await _a_frame_passes()
 	_verdict.check(_asked.back() == Vector2(500, 400) and one.size.x == 500.0, "asked again in the room as it moves, and laid there: %s, %s" % [_asked.back(), one.size])
+	host.free()
+	made.done()
+
+
+func _with_no_room_it_shows_no_bar_and_keeps_where_it_is_scrolled() -> void:
+	var made := Fixture.new(root)
+	var host := _host(Vector2(600, 0))
+	made.ui.build(_stacked(made.ui, 200.0, 0), host)
+	await _a_frame_passes()
+	var planned: Control = made.ui.node_named(&"planned")
+	var shown := func() -> Array: return planned.bars().map(func(bar: ScrollBar) -> bool: return bar.visible)
+	_verdict.check(shown.call() == [false, false], "given no height it shows neither bar: %s" % [shown.call()])
+	host.size = Vector2(600, 300)
+	await _a_frame_passes()
+	planned.bars()[0].value = 60.0
+	await _a_frame_passes()
+	_verdict.check(shown.call() == [true, false], "given room for some of it, the bar down shows: %s" % [shown.call()])
+	host.size = Vector2(600, 0)
+	await _a_frame_passes()
+	_verdict.check(shown.call() == [false, false], "its height gone again, neither shows: %s" % [shown.call()])
+	host.size = Vector2(600, 300)
+	await _a_frame_passes()
+	_verdict.check(shown.call() == [true, false] and planned.bars()[0].value == 60.0, "and back, it is scrolled where it was: %s at %s" % [shown.call(), planned.bars()[0].value])
 	host.free()
 	made.done()
 

@@ -6,11 +6,9 @@ const Touch := preload("touch.gd")
 ## The group every planned is in, so one laying out never reaches into another's words: those are its own plan's.
 const PLANNED := &"gd_chime_planned"
 
-## Pieces laid where a plan puts them in the room this is given, at the type
-## sizes it gives them: a screen that works out its own giving way - every
-## length its own rule's, tried step by step until the screen fits (the
-## templates of design/ui/layout) - standing on the floor like any other
-## piece, its pieces pressed, focused and gone back from as theirs are.
+## Pieces laid where a plan puts them in the room this is given, at the type sizes it gives them: a screen that works out
+## its own giving way - every length its own rule's, tried step by step until the screen fits (the templates of
+## design/ui/layout) - standing on the floor like any other, its pieces pressed, focused and gone back from as theirs are.
 ##
 ## gd-chime. MIT licensed; see the LICENCE file at the root of this folder.
 ##
@@ -37,9 +35,8 @@ const PLANNED := &"gd_chime_planned"
 ## given and never asks for more, since whatever it holds that does not fit scrolls inside it. It clips what it holds
 ## only while it scrolls, so a ground may reach past it.
 ##
-## IT STANDS WITH THE FLOOR'S OWN MACHINERY, not among the components, as
-## fitted_text.gd does: it sets the size words are drawn at, which a
-## component never does (convention_lint.py), and only as its plan says.
+## IT STANDS WITH THE FLOOR'S OWN MACHINERY, not among the components, as fitted_text.gd does: it sets the size words are
+## drawn at, which a component never does (convention_lint.py), and only as its plan says.
 
 ## The kind it is built as (ui.gd).
 const KIND := &"planned"
@@ -172,10 +169,13 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE:
 		_chimes.unfollow(self, &"plan")
 		return
-	# laid out only once it has a room, and never once its app is let go: no plan for nothing, nor for a screen going
+	# laid out only once it has a room, its bars hidden till then, and never once its app is let go: no plan for nothing
 	_stale = _stale or what == NOTIFICATION_THEME_CHANGED
 	_shown_again = _shown_again or what == NOTIFICATION_VISIBILITY_CHANGED and is_visible_in_tree()
-	if what != NOTIFICATION_SORT_CHILDREN or size.x <= 0.0 or size.y <= 0.0 or _chimes.is_silenced():
+	if what != NOTIFICATION_SORT_CHILDREN or _chimes.is_silenced():
+		return
+	if size.x <= 0.0 or size.y <= 0.0:
+		_corner.hides(bars())
 		return
 	# what the plan stands on beyond what it reads: its size, its scale on the screen, each piece's least room
 	var asked_in: Array = [size, get_global_transform_with_canvas().get_scale(), pieces().map(func(piece: Control) -> Vector2: return piece.get_combined_minimum_size())]

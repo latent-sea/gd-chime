@@ -33,6 +33,14 @@ func ranged(bars: Array[ScrollBar], room: Vector2, all: Vector2, step: float, th
 	size = Vector2(thickness, thickness)
 
 
+## Neither bar shown, nor the corner, where there is no room for either: each keeps how far it was scrolled.
+func hides(bars: Array[ScrollBar]) -> void:
+	# each bar, down then across
+	for bar: ScrollBar in bars:
+		bar.visible = false
+	visible = false
+
+
 ## A wheel's step on `down` or `across`: down or up, or across with shift or a sideways wheel, on whichever bar shows
 ## that way; whether it was taken.
 static func wheeled(event: InputEvent, down: ScrollBar, across: ScrollBar) -> bool:
