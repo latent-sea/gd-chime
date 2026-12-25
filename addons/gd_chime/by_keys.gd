@@ -18,7 +18,8 @@ extends RefCounted
 ## interaction.gd asks it before a control draws its focus, and the control
 ## holding the focus is drawn again as the answer moves.
 ##
-## A PAGE FOLLOWS THE FOCUS WALKED TO (follow): each planned piece
+## A PAGE FOLLOWS THE FOCUS WALKED TO (follow), and the focus a key walked
+## leaves where it was, once the key is taken: each planned piece
 ## (planned.gd) holding it is scrolled as little as brings it whole into the
 ## room, clear of what is held over that room's top and left, the innermost
 ## first and each outer one once the last has been laid. The engine's own
@@ -55,6 +56,16 @@ static func hears(event: InputEvent, viewport: Viewport) -> void:
 	var on := viewport.gui_get_focus_owner()
 	if was != _walking and on != null:
 		on.queue_redraw()
+	# a key walked that leaves the focus where it was, Tab finding nothing else to walk to, brings it into sight once the
+	# key is taken: else it stands where the page left it (a notice's one press, its phone turned on its side)
+	if _walking and on != null and event.is_pressed() and WALKS.any(func(action: StringName) -> bool: return event.is_action(action)) and not on.is_in_group(WALKED_INSIDE):
+		_followed_if_kept.call_deferred(on, viewport)
+
+
+## `on`, which held the focus as a key was walked, brought into sight where it still holds it once the key is taken.
+static func _followed_if_kept(on: Control, viewport: Viewport) -> void:
+	if is_instance_valid(on) and viewport.gui_get_focus_owner() == on:
+		follow(on, Rect2(Vector2.ZERO, on.size))
 
 
 static func is_walking() -> bool:

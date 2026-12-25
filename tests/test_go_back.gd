@@ -4,7 +4,7 @@ extends SceneTree
 ## screen, and at the app's root runs the app's at_root and nothing else, once a frame;
 ## with two apps in one window only the one whose easel held the focus last
 ## answers it; the cancel key lowers the pop-up on top once, never that and
-## a screen too, and goes back a screen with none up; and a pop-up a model
+## a screen too, and goes back a screen with none up, and a pad's B is that key; and a pop-up a model
 ## presents (describe_places.gd) is taken down by its model's own way out
 ## from every road Back comes by - the system's go-back, its shade, the
 ## cancel key - while a way out refused leaves it up, and a pop-up over it
@@ -103,6 +103,7 @@ func _init() -> void:
 	await _verdict.states(_the_system_go_back_goes_back_a_screen_and_at_the_root_runs_at_root_alone)
 	await _verdict.states(_only_the_app_whose_easel_held_the_focus_last_answers_the_system_go_back)
 	await _verdict.states(_the_cancel_key_lowers_the_pop_up_on_top_once_else_goes_back_a_screen)
+	await _verdict.states(_a_pad_s_b_is_the_cancel_key)
 	await _verdict.states(_back_over_a_pop_up_a_model_presents_is_its_way_out_by_every_road)
 	await _verdict.states(_a_pop_up_under_another_is_lowered_only_once_it_is_on_top)
 	await _verdict.states(_a_hidden_app_answers_neither_the_system_go_back_nor_the_cancel_key)
@@ -199,6 +200,23 @@ func _the_cancel_key_lowers_the_pop_up_on_top_once_else_goes_back_a_screen() -> 
 	_verdict.check(app.driver.get_top() == HOME, "with nothing up, Escape goes back a screen: %s" % [app.driver.get_top()])
 	await _escape()
 	_verdict.check(app.driver.get_top() == HOME and app.at_roots == 1, "and at the root it runs the app's at_root: %d" % app.at_roots)
+	app.free()
+
+
+func _a_pad_s_b_is_the_cancel_key() -> void:
+	var app := await _standing()
+	await _go(app, &"away")
+	await _go(app, PLAIN)
+	# the pop-up, then the screen under it
+	for place: Array in [AWAY, HOME]:
+		# down, then up
+		for down: bool in [true, false]:
+			var b := InputEventJoypadButton.new()
+			b.button_index = JOY_BUTTON_B
+			b.pressed = down
+			root.push_input(b)
+			await _settled()
+		_verdict.check(app.driver.get_top() == place, "a pad's B goes back to %s: %s" % [place, app.driver.get_top()])
 	app.free()
 
 

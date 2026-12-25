@@ -7,14 +7,16 @@ const Marks := preload("marks.gd")
 ##
 ## gd-chime. MIT licensed; see the LICENCE file at the root of this folder.
 ##
-## FOUR SETTINGS, and why each: the base size, `display/window/size`, which
+## FIVE SETTINGS, and why each: the base size, `display/window/size`, which
 ## is what an easel draws its canvas at (easel.gd) - a project that never
 ## set it gets the engine's own, and every share of the canvas is a share
 ## of that; the window NOT stretched, `display/window/stretch/mode` left
 ## disabled, since the easel scales the application itself at real pixels
 ## and a stretched window would scale it twice, blurring every word; a pad
 ## button on `ui_accept`, since the engine's own accept holds none, so a pad
-## could move the focus and never press (project.godot says which); and
+## could move the focus and never press (project.godot says which); a pad
+## button on `ui_cancel`, which the engine gives Escape alone, so a pad could
+## go into a pop-up and never back out of it (go_back.gd); and
 ## `application/config/quit_on_go_back` off, since the engine otherwise quits
 ## on the system's go-back - Android's back gesture - before an app hears it
 ## as Back (go_back.gd).
@@ -41,11 +43,13 @@ const WIDTH := "display/window/size/viewport_width"
 const HEIGHT := "display/window/size/viewport_height"
 const STRETCH := "display/window/stretch/mode"
 const ACCEPT := "ui_accept"
+const CANCEL := "ui_cancel"
 const QUITS := "application/config/quit_on_go_back"
-## The base the floor's looks are written for, and the pad button that accepts.
+## The base the floor's looks are written for, and the pad buttons that accept and cancel.
 const BASE := Vector2i(1920, 1080)
 const NOT_STRETCHED := "disabled"
 const ACCEPTS := JOY_BUTTON_A
+const CANCELS := JOY_BUTTON_B
 
 ## Every finding already said, so each is said once however many
 ## applications enter: the floor's own, never the input map's, so nothing
@@ -61,8 +65,10 @@ static func missing() -> Array[String]:
 		found.append("%s and %s are %d by %d, and the floor's looks are written for %d by %d" % [WIDTH, HEIGHT, base.x, base.y, BASE.x, BASE.y])
 	if ProjectSettings.get_setting(STRETCH) != NOT_STRETCHED:
 		found.append("%s is \"%s\", and an application scales itself at real pixels, so a stretched window scales it twice; it wants \"%s\"" % [STRETCH, ProjectSettings.get_setting(STRETCH), NOT_STRETCHED])
-	if not _accepts_a_pad():
+	if not _hears_a_pad(ACCEPT):
 		found.append("the action %s has no pad button, so a pad could move the focus and never press; it wants button %d" % [ACCEPT, ACCEPTS])
+	if not _hears_a_pad(CANCEL):
+		found.append("the action %s has no pad button, so a pad could never go back; it wants button %d" % [CANCEL, CANCELS])
 	if ProjectSettings.get_setting(QUITS):
 		found.append("%s is true, so the engine quits on the system's go-back before an application hears it as Back; it wants false" % QUITS)
 	return found
@@ -90,17 +96,25 @@ static func apply(window: Window) -> void:
 	# a tree reads the setting only as it starts, so one already running is told; a main loop's own root is not in it yet (measured on 4.6.2)
 	if window.is_inside_tree():
 		window.get_tree().quit_on_go_back = false
-	if not _accepts_a_pad():
-		var button := InputEventJoypadButton.new()
-		button.button_index = ACCEPTS
-		InputMap.action_add_event(ACCEPT, button)
+	_give_a_pad(ACCEPT, ACCEPTS)
+	_give_a_pad(CANCEL, CANCELS)
 	Marks.join()
 
 
-## Whether the accept action holds any pad button now, as the input map runs it.
-static func _accepts_a_pad() -> bool:
+## This pad button, of any pad, put on the action where it holds none.
+static func _give_a_pad(action: StringName, index: JoyButton) -> void:
+	if _hears_a_pad(action):
+		return
+	var button := InputEventJoypadButton.new()
+	button.button_index = index
+	button.device = -1
+	InputMap.action_add_event(action, button)
+
+
+## Whether the action holds any pad button now, as the input map runs it.
+static func _hears_a_pad(action: StringName) -> bool:
 	# every event on the action, for a pad button among them
-	for event: InputEvent in InputMap.action_get_events(ACCEPT):
+	for event: InputEvent in InputMap.action_get_events(action):
 		if event is InputEventJoypadButton:
 			return true
 	return false

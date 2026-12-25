@@ -18,7 +18,7 @@ MIT licensed; see `addons/gd_chime/LICENCE` (and the copy at this folder's root)
    in your project.
 3. Set the four project settings the framework needs, or let it set them:
    `GdChime.apply_project_settings(get_window())`, called in your scene's own
-   `_ready` before it adds an app, sets all four - an app reads them as it
+   `_ready` before it adds an app, sets all five - an app reads them as it
    enters the tree, not when it is made, so no autoload is needed. An app
    node entering a project that lacks one says so once, in the output,
    naming the setting, the value it wants and that call.
@@ -28,6 +28,7 @@ MIT licensed; see `addons/gd_chime/LICENCE` (and the copy at this folder's root)
 | `display/window/size/viewport_width`, `viewport_height` | 1920, 1080 | the base an app's canvas is drawn at; the floor's looks are written for it |
 | `display/window/stretch/mode` | `disabled` | an app scales itself, at real pixels; a stretched window would scale it twice |
 | `input/ui_accept` | holds a pad button (A) | the engine's own accept holds none, so a pad could move the focus and never press |
+| `input/ui_cancel` | holds a pad button (B) | the engine's own cancel holds none, so a pad could never go back |
 | `application/config/quit_on_go_back` | `false` | the engine would quit on Android's back gesture before an app hears it as Back |
 
 Two global names are yours after that: `GdChime`, everything the framework

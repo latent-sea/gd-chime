@@ -201,28 +201,31 @@ func _an_app_leaving_the_tree_takes_everything_it_built_and_the_other_goes_on() 
 func _the_settings_it_needs_are_reported_once_and_set_only_on_request() -> void:
 	var stretched: Variant = ProjectSettings.get_setting(NeededSettings.STRETCH)
 	var accepts := InputMap.action_get_events(NeededSettings.ACCEPT)
+	var cancels := InputMap.action_get_events(NeededSettings.CANCEL)
 	var quits: Variant = ProjectSettings.get_setting(NeededSettings.QUITS)
 	var tree_quits := quit_on_go_back
 	_verdict.check(NeededSettings.missing().is_empty(), "this project has every setting the framework needs: %s" % [NeededSettings.missing()])
 	ProjectSettings.set_setting(NeededSettings.STRETCH, "canvas_items")
 	InputMap.action_erase_events(NeededSettings.ACCEPT)
+	InputMap.action_erase_events(NeededSettings.CANCEL)
 	ProjectSettings.set_setting(NeededSettings.QUITS, true)
 	quit_on_go_back = true
 	var missing := NeededSettings.missing()
-	_verdict.check(missing.size() == 3 and missing[0].contains(NeededSettings.STRETCH) and missing[0].contains("\"disabled\"") and missing[1].contains(NeededSettings.ACCEPT) and missing[1].contains("button 0"), "a stretched window and an accept with no pad button are each named with the value wanted: %s" % [missing])
-	_verdict.check(missing.size() == 3 and missing[2].contains(NeededSettings.QUITS) and missing[2].contains("go-back") and missing[2].ends_with("it wants false"), "and the engine quitting on the system's go-back is named, with false wanted: %s" % [missing])
+	_verdict.check(missing.size() == 4 and missing[0].contains(NeededSettings.STRETCH) and missing[0].contains("\"disabled\"") and missing[1].contains(NeededSettings.ACCEPT) and missing[1].contains("button 0"), "a stretched window and an accept with no pad button are each named with the value wanted: %s" % [missing])
+	_verdict.check(missing.size() == 4 and missing[3].contains(NeededSettings.QUITS) and missing[3].contains("go-back") and missing[3].ends_with("it wants false"), "and the engine quitting on the system's go-back is named, with false wanted: %s" % [missing])
+	_verdict.check(missing.size() == 4 and missing[2].contains(NeededSettings.CANCEL) and missing[2].contains("button 1"), "a cancel with no pad button is named with the one wanted: %s" % [missing])
 	NeededSettings._said = {}
 	var warned := _hearing.warned.size()
 	var metas := InputMap.get_meta_list()
 	await _standing()
 	_done()
 	var said: Dictionary = NeededSettings._said
-	_verdict.check(said.size() == 3, "two apps entering said each missing setting once, not twice: %d" % said.size())
+	_verdict.check(said.size() == 4, "two apps entering said each missing setting once, not twice: %d" % said.size())
 	_verdict.check(InputMap.get_meta_list() == metas, "and what was said is the floor's to remember, never kept on the input map: %s" % [InputMap.get_meta_list()])
-	_verdict.check(_hearing.warned.size() == warned + 3 and _hearing.warned.slice(warned).all(func(one: String) -> bool: return one.contains("GdChime.apply_project_settings(get_window())")), "and each says the call that sets it, with its argument: %s" % [_hearing.warned.slice(warned)])
+	_verdict.check(_hearing.warned.size() == warned + 4 and _hearing.warned.slice(warned).all(func(one: String) -> bool: return one.contains("GdChime.apply_project_settings(get_window())")), "and each says the call that sets it, with its argument: %s" % [_hearing.warned.slice(warned)])
 	_verdict.check(ProjectSettings.get_setting(NeededSettings.STRETCH) == "canvas_items" and InputMap.action_get_events(NeededSettings.ACCEPT).is_empty() and ProjectSettings.get_setting(NeededSettings.QUITS) == true and quit_on_go_back, "and an app entering set nothing")
 	NeededSettings.apply(root)
-	_verdict.check(NeededSettings.missing().is_empty() and root.content_scale_mode == Window.CONTENT_SCALE_MODE_DISABLED and InputMap.action_get_events(NeededSettings.ACCEPT).size() == 1, "asked to, apply sets all of them, on the project, the window and the input map: %s" % [NeededSettings.missing()])
+	_verdict.check(NeededSettings.missing().is_empty() and root.content_scale_mode == Window.CONTENT_SCALE_MODE_DISABLED and InputMap.action_get_events(NeededSettings.ACCEPT).size() == 1 and InputMap.action_get_events(NeededSettings.CANCEL).size() == 1, "asked to, apply sets all of them, on the project, the window and the input map: %s" % [NeededSettings.missing()])
 	_verdict.check(not quit_on_go_back, "and the running tree is told not to quit on the system's go-back, since it read the setting as it started")
 	ProjectSettings.set_setting(NeededSettings.QUITS, quits)
 	quit_on_go_back = tree_quits
@@ -231,6 +234,10 @@ func _the_settings_it_needs_are_reported_once_and_set_only_on_request() -> void:
 	# the accept action's events put back as they were
 	for event: InputEvent in accepts:
 		InputMap.action_add_event(NeededSettings.ACCEPT, event)
+	InputMap.action_erase_events(NeededSettings.CANCEL)
+	# and the cancel action's
+	for event: InputEvent in cancels:
+		InputMap.action_add_event(NeededSettings.CANCEL, event)
 
 
 ## An app made before the host's settings are applied - as a scene's app is

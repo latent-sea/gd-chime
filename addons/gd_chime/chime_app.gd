@@ -22,6 +22,7 @@ const Controller := preload("controller.gd")
 const Desc := preload("components/primitives/desc.gd")
 const NeededSettings := preload("needed_settings.gd")
 const GoBack := preload("go_back.gd")
+const FirstLit := preload("first_lit.gd")
 const TakeDown := preload("take_down.gd")
 const BuiltOverFrames := preload("built_over_frames.gd")
 
@@ -70,9 +71,8 @@ const BuiltOverFrames := preload("built_over_frames.gd")
 ##
 ## WHAT EVERY APPLICATION HAD A COPY OF IS A DEFAULT HERE: the frame's
 ## budget, measured against the display's own rate (frame_budget.gd); one
-## job pool reading that budget (jobs.gd); one Back, the system's go-back
-## and the cancel key, at_root answering it where it has nothing to go back
-## to (go_back.gd); and the probe, begun once the interface stands.
+## job pool reading that budget (jobs.gd); one Back, at_root answering it at the root
+## (go_back.gd); a first press to walk from (first_lit.gd); and the probe, begun last.
 
 ## How much of a frame the app's own work may take, and how many frames in a row decide it went over or came back.
 const FRAME_SHARE := 0.9
@@ -173,7 +173,7 @@ func _notification(what: int) -> void:
 	budget = FrameBudget.new(chimes, 1000.0 / (rate if rate > 0.0 else FRAME_RATE), FRAME_SHARE, FRAME_RUN)
 	jobs = Jobs.new(chimes, budget, JOBS_AT_ONCE, JOBS_WAITING, false)
 	# every piece beside the app, Back before the shortcuts, so a place's own press on the cancel key is heard first (go_back.gd)
-	for node: Node in [driver, commands, prompts, inputs, notifications, sound_bus, sounds, budget, jobs, GoBack.new(self, driver, commands), Shortcuts.new(inputs, driver, commands)]:
+	for node: Node in [driver, commands, prompts, inputs, notifications, sound_bus, sounds, budget, jobs, GoBack.new(self, driver, commands), FirstLit.new(self, driver), Shortcuts.new(inputs, driver, commands)]:
 		ui.also(node)
 	asked.wired(self)
 	ui.start(asked.describe(), asked.broken, builds_over_msec == 0.0)
