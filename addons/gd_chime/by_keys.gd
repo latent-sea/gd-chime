@@ -59,12 +59,15 @@ static func hears(event: InputEvent, viewport: Viewport) -> void:
 	# a key walked that leaves the focus where it was, Tab finding nothing else to walk to, brings it into sight once the
 	# key is taken: else it stands where the page left it (a notice's one press, its phone turned on its side)
 	if _walking and on != null and event.is_pressed() and WALKS.any(func(action: StringName) -> bool: return event.is_action(action)) and not on.is_in_group(WALKED_INSIDE):
-		_followed_if_kept.call_deferred(on, viewport)
+		# by id: a typed argument freed before the call is refused by the engine before the function can look
+		_followed_if_kept.call_deferred(on.get_instance_id(), viewport)
 
 
-## `on`, which held the focus as a key was walked, brought into sight where it still holds it once the key is taken.
-static func _followed_if_kept(on: Control, viewport: Viewport) -> void:
-	if is_instance_valid(on) and viewport.gui_get_focus_owner() == on:
+## The control `id` names, which held the focus as a key was walked, brought into sight where it is still there and
+## still holds it once the key is taken.
+static func _followed_if_kept(id: int, viewport: Viewport) -> void:
+	var on := instance_from_id(id) as Control
+	if on != null and viewport.gui_get_focus_owner() == on:
 		follow(on, Rect2(Vector2.ZERO, on.size))
 
 

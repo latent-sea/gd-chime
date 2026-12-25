@@ -14,7 +14,8 @@ extends SceneTree
 ## is called what its action does; one told what its action is about says
 ## both, then what it shows, and is told again as that moves; one that sets a local, having no action, is told
 ## what it is about in a mark's place, and told again as that moves; and breaks put between a word's letters are not
-## told (spoken.gd). A field is called what its line does. Page down moves a page by its room less
+## told (spoken.gd). A focus freed as the key that left it where it was is taken raises nothing (by_keys.gd). A field
+## is called what its line does. Page down moves a page by its room less
 ## what is held over its top and an arrow's step, and again while held, End to
 ## its foot, Page up and Home back; Home in a line typed into is the line's; and
 ## a page asked to be left still stays (page_keys.gd).
@@ -34,6 +35,7 @@ func _init() -> void:
 	await process_frame
 	root.size = Vector2i(400, 400)
 	await _verdict.states(_the_focus_is_drawn_for_a_reader_walking_it_and_never_for_one_pointing)
+	await _verdict.states(_a_focus_freed_as_its_key_is_taken_raises_nothing)
 	await _verdict.states(_a_press_is_called_what_it_shows_or_what_it_does_and_what_that_is_about)
 	await _verdict.states(_a_press_setting_a_local_is_called_its_words_or_for_a_mark_what_it_is_about)
 	await _verdict.states(_page_keys_move_a_page_by_what_it_shows_and_leave_a_line_and_a_page_left_still_alone)
@@ -71,6 +73,33 @@ func _the_focus_is_drawn_for_a_reader_walking_it_and_never_for_one_pointing() ->
 		await process_frame
 		seen.append(press.get_drawn().size())
 	_verdict.check(seen == [2, 1, 1, 2, 2, 2, 1, 1, 2, 1], "drawn with no easel, then only from a key that walks to a press of the mouse or a finger: %s" % [seen])
+	ByKeys.told = false
+	made.done()
+
+
+## Every error the engine raises, counted while it is caught.
+class ErrorsCounted extends Logger:
+	var count := 0
+
+	func _log_error(_function: String, _file: String, _line: int, _code: String, _rationale: String, _editor_notify: bool, _error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
+		count += 1
+
+
+func _a_focus_freed_as_its_key_is_taken_raises_nothing() -> void:
+	var made := Fixture.new(root, {&"adds": "add one"})
+	made.answer([&"adds"])
+	made.ui.start(made.ui.app(&"app", [made.ui.pressable(&"adds", {}, [made.ui.text("Add")]).named(&"it")]))
+	var press: Control = made.ui.node_named(&"it")
+	press.grab_focus()
+	ByKeys.told = true
+	var errors := ErrorsCounted.new()
+	OS.add_logger(errors)
+	ByKeys.hears(_key(KEY_TAB), root)
+	press.free()
+	await process_frame
+	await process_frame
+	OS.remove_logger(errors)
+	_verdict.check(errors.count == 0, "the focus a Tab left where it was, freed before the frame ends, raises no error: %d" % errors.count)
 	ByKeys.told = false
 	made.done()
 
