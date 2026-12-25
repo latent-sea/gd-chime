@@ -33,6 +33,8 @@ const STAYS := &"notice_stays"
 ## tray's room holds one notification, as was ruled.
 const LINES := &"lines"
 const LETTERS := &"letters"
+## A notification's words, held in the middle down a notification held taller than they are (notification_tray.gd).
+const NOTICE_WORDS := &"NoticeWords"
 ## A picture loading as the reader nears it: its box, and its shape.
 const LAZY_IMAGE := &"LazyImage"
 ## A status's mark - its size its panel's margins, its states' inks its colours - and a mark beside its words, in one line.
@@ -108,6 +110,8 @@ static func _waiting(theme: Theme, palette: Dictionary) -> void:
 	notice.border_width_left = 6
 	notice.set_content_margin_all(12.0)
 	theme.set_stylebox(&"panel", Themes.NOTICE, notice)
+	theme.set_type_variation(NOTICE_WORDS, Themes.ROW)
+	theme.set_constant(&"align", NOTICE_WORDS, Flex.CENTER)
 
 
 ## A status: a mark whose margins are its size, the shape drawn over the

@@ -32,7 +32,9 @@ const Reads := preload("../../reads.gd")
 ## apart. A piece whose place changed is TAKEN there (reorder.gd) - slid,
 ## or lifted out and set down, whichever keeps anything from being drawn
 ## over anything else - so a sort or a filter visibly reorders. What is
-## there as this is built is simply there.
+## there as this is built is simply there. What the reorder is handed is
+## the pieces as they stand, never the items' keys ahead of them: an
+## array changed again by a deferred answer can be sorted before it settles.
 ##
 ## Built into a place, the place asks the template once with an empty
 ## handle as it is built, so the actions its pressables perform are
@@ -98,12 +100,23 @@ func _notification(what: int) -> void:
 		_reorder.about_to_place(_pieces)
 	if what == NOTIFICATION_SORT_CHILDREN:
 		if _changed and is_visible_in_tree():
-			_reorder.placed(_pieces, _keys(), _arriving, Transition.named(_asked, &"each", self), _going)
+			_reorder.placed(_pieces, _laid(), _arriving, Transition.named(_asked, &"each", self), _going)
 		else:
-			_reorder.rested(_pieces, _keys())
+			_reorder.rested(_pieces, _laid())
 		_changed = false
 		_going = false
 		_arriving = []
+
+
+## The keys of the pieces in the order they are laid out: once a change has
+## settled, the items' own order; before it has - an answer deferred to the
+## frame's end can come after the sort - only the pieces there are, never a
+## key the items name that has no piece yet.
+func _laid() -> Array:
+	var laid: Array = _pieces.keys()
+	# by each piece's place among this one's children, which a settle moves to its item's place
+	laid.sort_custom(func(one: Variant, other: Variant) -> bool: return _pieces[one].get_index() < _pieces[other].get_index())
+	return laid
 
 
 ## The keys of the items now, in order: the key function's, or the indices.

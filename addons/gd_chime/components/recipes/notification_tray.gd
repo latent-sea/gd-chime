@@ -32,7 +32,9 @@ const Feedback := preload("../../theme_feedback.gd")
 ## next - showing the notification there while one stands and what the line
 ## otherwise says while none does. It holds no room of its own, so no part
 ## of a screen stands empty waiting for one, and nothing moves when one
-## arrives, since the line was there. make, the tray with a room of its own,
+## arrives, since the line was there. ITS PRESSES ARE AS TALL AS THE NOTIFICATION,
+## which `least` may hold taller than its words ask - a piece an application
+## gives, drawing nothing, as tall as its presses are to be. make, the tray with a room of its own,
 ## is the older way, kept for an application with no such line.
 ##
 ## MADE WITH make IT HOLDS ITS ROOM, WHETHER ANY STANDS OR NOT, AND IT NEVER
@@ -86,11 +88,12 @@ static func make(ui: Ui, notifications: Notifications, offers: Dictionary = {}, 
 
 ## The tray in a line that is there already: the notification showing while
 ## one stands, and `otherwise` - what the line says with none - while none
-## does. No room is held for it.
-static func in_line(ui: Ui, notifications: Notifications, otherwise: Desc, offers: Dictionary = {}) -> Desc:
+## does. No room is held for it. `least` holds one that stands, and its
+## presses with it, at least as tall as that piece is.
+static func in_line(ui: Ui, notifications: Notifications, otherwise: Desc, offers: Dictionary = {}, least: Desc = null) -> Desc:
 	var standing: Bound = ui.bound(notifications.get_standing)
 	var waiting: Bound = standing.map(func(all: Array) -> Variant: return null if all.size() <= 1 else Phrase.counted("%d more", "%d more", all.size() - 1))
-	var list := ui.each(standing.map(showing_of), func(notice: Bound) -> Desc: return _one(ui, notice, offers, waiting), func(one: Dictionary) -> int: return one["id"], Themes.COLUMN)
+	var list := ui.each(standing.map(showing_of), func(notice: Bound) -> Desc: return _one(ui, notice, offers, waiting, least), func(one: Dictionary) -> int: return one["id"], Themes.COLUMN)
 	var any: Bound = standing.map(func(all: Array) -> bool: return not all.is_empty())
 	return Desc.new(&"tray_stand", {"notifications": notifications, "style": Themes.COLUMN}, [ui.when(any, list, otherwise)])
 
@@ -102,15 +105,20 @@ static func showing_of(all: Array) -> Array:
 
 
 ## One notification: its presses, its words broken at the width left them,
-## and how many wait after it.
-static func _one(ui: Ui, notice: Bound, offers: Dictionary, waiting: Bound) -> Desc:
+## and how many wait after it, at least as tall as `least` where one is given.
+static func _one(ui: Ui, notice: Bound, offers: Dictionary, waiting: Bound, least: Desc = null) -> Desc:
 	var presses: Array = []
 	# a press for each action a notification may offer, shown for the one this offers
 	for offer: StringName in offers:
 		var offered := notice.map(func(one: Variant) -> bool: return one != null and one["offer"] == offer)
 		presses.append(ui.when(offered, ui.button(offer, {payload = notice.map(func(one: Variant) -> Dictionary: return one["payload"] if one != null else {}), goes_to = offers[offer]})))
 	presses.append(ui.button(Notifications.DISMISSES, {payload = notice.map(func(one: Variant) -> Dictionary: return {"notice": one["id"] if one != null else 0})}))
-	return ui.surface(Themes.NOTICE, [ui.row(presses + [ui.text(notice.field("words"), Themes.FACE).wraps().grow(), ui.text(waiting, Themes.REASON).hides_empty().named(&"waiting")])])
+	var words: Desc = ui.text(notice.field("words"), Themes.FACE).wraps().grow()
+	var count: Desc = ui.text(waiting, Themes.REASON).hides_empty().named(&"waiting")
+	if least == null:
+		return ui.surface(Themes.NOTICE, [ui.row(presses + [words, count])])
+	# held taller than a line of words, its words stand in the middle down it, beside its presses' own
+	return ui.surface(Themes.NOTICE, [ui.stack([least, ui.row(presses + [ui.row([words], Feedback.NOTICE_WORDS).grow(), count])])])
 
 
 ## The sample the room is measured by, made as the tray is built

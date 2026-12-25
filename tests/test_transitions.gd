@@ -14,7 +14,9 @@ extends SceneTree
 ## else; pieces entering together enter one after another; reduced,
 ## nothing moves; over budget, nothing new does; and more arriving and going
 ## in one frame than the look's bulk are all at rest at once, while one
-## alone still moves.
+## alone still moves; and a list emptied and filled again within one frame,
+## the same items or others, mid-reorder or at rest, says no error and ends
+## whole and in order.
 
 const Fixture := preload("res://tests/fixture.gd")
 const Bound := preload("res://addons/gd_chime/components/primitives/bound.gd")
@@ -35,6 +37,15 @@ const Verdict := preload("res://tests/verdict.gd")
 var _verdict := Verdict.new()
 var _made: Fixture
 var _model: Fixture.Model
+
+
+## Counts the script errors said while it listens.
+class Hearing extends Logger:
+	var script_errors: Array[String] = []
+
+	func _log_error(function: String, file: String, line: int, _code: String, rationale: String, _editor_notify: bool, error_type: int, _script_backtraces: Array) -> void:
+		if error_type == ERROR_TYPE_SCRIPT:
+			script_errors.append("%s:%d %s %s" % [file.get_file(), line, function, rationale])
 
 
 class Spent extends FrameBudget:
@@ -61,6 +72,7 @@ func _init() -> void:
 	await _verdict.states(_pieces_entering_together_enter_one_after_another)
 	await _verdict.states(_reduced_nothing_moves_and_over_budget_nothing_new_does)
 	await _verdict.states(_many_shown_in_one_frame_are_at_rest_at_once_and_one_alone_still_moves)
+	await _verdict.states(_emptied_and_filled_again_within_one_frame_no_error_and_all_ends_whole_in_order)
 	quit(_verdict.deliver(get_script()))
 
 
@@ -477,3 +489,43 @@ func _many_shown_in_one_frame_are_at_rest_at_once_and_one_alone_still_moves() ->
 	await _step(0.5)
 	_verdict.check(alone.modulate == Color.WHITE and ui.motion.get_running() == 0, "and arrives")
 	_done()
+
+
+## A list emptied and filled again before a frame has passed, as a script
+## that clears and reloads one does (found 24 Dec): with the same
+## items, turned about, with one new among them, at rest and part way
+## through a reorder, filled in the same call or by an answer deferred to
+## the frame's end, after the list has sorted with its items back but its
+## pieces not yet made. No script error is said, and each time it ends
+## whole, in the order given, with nothing going and nothing running.
+func _emptied_and_filled_again_within_one_frame_no_error_and_all_ends_whole_in_order() -> void:
+	var names := {1: "ann", 2: "bo", 3: "cy", 4: "dee"}
+	var hearing := Hearing.new()
+	OS.add_logger(hearing)
+	# each refill in the same call, or deferred to the frame's end
+	for deferred: bool in [false, true]:
+		# each refill, after a list at rest, or one caught part way through turning about
+		for midway: bool in [false, true]:
+			# what the list is filled with again: the same, turned about, one new among them
+			for refill: Array in [[1, 2, 3], [3, 2, 1], [2, 4, 1]]:
+				_standing()
+				var list := await _a_list()
+				if midway:
+					_model.set_value(&"items", [3, 1, 2].map(func(key: int) -> Dictionary: return {"id": key, "name": names[key]}))
+					await _a_frame_passes()
+					await _step(0.13)
+				_model.set_value(&"items", [])
+				var filled: Array = refill.map(func(key: int) -> Dictionary: return {"id": key, "name": names[key]})
+				if deferred:
+					(func() -> void: _model.set_value(&"items", filled)).call_deferred()
+				else:
+					_model.set_value(&"items", filled)
+				await _a_frame_passes()
+				await _watched(list, 1.5)
+				var rests: Array = refill.map(func(key: int) -> float: return list.piece_for(key).position.y if list.piece_for(key) != null else -1.0)
+				var whole: bool = refill.all(func(key: int) -> bool: return list.piece_for(key) != null and list.piece_for(key).modulate == Color.WHITE)
+				_verdict.check(whole and rests[0] < rests[1] and rests[1] < rests[2] and list.get_children(true).filter(func(child: Node) -> bool: return child is Control).size() == 3 and _made.ui.motion.get_running() == 0,
+					"emptied and filled again with %s in one frame%s%s: it ends whole and in that order, nothing going, nothing running: %s" % [refill, " by a deferred call" if deferred else "", " mid-reorder" if midway else "", rests])
+				_done()
+	OS.remove_logger(hearing)
+	_verdict.check(hearing.script_errors.is_empty(), "and no script error is said: %s" % [hearing.script_errors.slice(0, 3)])

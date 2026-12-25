@@ -136,25 +136,25 @@ msgstr ""
 msgid "There is nothing to go back to"
 msgstr ""
 
-#: addons/gd_chime/chart.gd:130
+#: addons/gd_chime/chart.gd:131
 msgid "%s is no state"
 msgstr ""
 
-#: addons/gd_chime/chart.gd:143
-#: addons/gd_chime/chart.gd:218
+#: addons/gd_chime/chart.gd:144
+#: addons/gd_chime/chart.gd:219
 msgid "%s is not on top"
 msgstr ""
 
-#: addons/gd_chime/chart.gd:161
-#: addons/gd_chime/chart.gd:185
+#: addons/gd_chime/chart.gd:162
+#: addons/gd_chime/chart.gd:186
 msgid "Already at %s"
 msgstr ""
 
-#: addons/gd_chime/chart.gd:220
+#: addons/gd_chime/chart.gd:221
 msgid "%s is not up"
 msgstr ""
 
-#: addons/gd_chime/chart.gd:242
+#: addons/gd_chime/chart.gd:243
 msgid "There is nothing behind to forget"
 msgstr ""
 
@@ -179,11 +179,11 @@ msgstr ""
 msgid "Nothing handles %s in %s"
 msgstr ""
 
-#: addons/gd_chime/components/primitives/describe_inputs.gd:134
+#: addons/gd_chime/components/primitives/describe_inputs.gd:139
 msgid "The keys move the least"
 msgstr ""
 
-#: addons/gd_chime/components/primitives/describe_inputs.gd:134
+#: addons/gd_chime/components/primitives/describe_inputs.gd:139
 msgid "The keys move the most"
 msgstr ""
 
@@ -600,9 +600,9 @@ msgid_plural "%d rows"
 msgstr[0] ""
 msgstr[1] ""
 
-#: addons/gd_chime/components/recipes/notification_tray.gd:81
-#: addons/gd_chime/components/recipes/notification_tray.gd:92
-#: addons/gd_chime/components/recipes/notification_tray.gd:137
+#: addons/gd_chime/components/recipes/notification_tray.gd:83
+#: addons/gd_chime/components/recipes/notification_tray.gd:95
+#: addons/gd_chime/components/recipes/notification_tray.gd:145
 msgid "%d more"
 msgid_plural "%d more"
 msgstr[0] ""
@@ -650,13 +650,13 @@ msgstr ""
 msgid "Press a key or button..."
 msgstr ""
 
-#: addons/gd_chime/components/recipes/type_ahead.gd:69
+#: addons/gd_chime/components/recipes/type_ahead.gd:82
 msgid "%d match"
 msgid_plural "%d matches"
 msgstr[0] ""
 msgstr[1] ""
 
-#: addons/gd_chime/components/recipes/type_ahead.gd:69
+#: addons/gd_chime/components/recipes/type_ahead.gd:82
 msgid "No matches"
 msgstr ""
 
@@ -1000,6 +1000,10 @@ msgstr ""
 
 #: addons/gd_chime/table_columns.gd:99
 msgid "As narrow as a column goes"
+msgstr ""
+
+#: addons/gd_chime/theme_feedback.gd:37
+msgid "NoticeWords"
 msgstr ""
 
 #: addons/gd_chime/theme_tables.gd:44
