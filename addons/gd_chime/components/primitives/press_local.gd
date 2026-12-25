@@ -21,6 +21,8 @@ const Spoken := preload("../../spoken.gd")
 ## Current, glowing and inert are the driver's, the prompts' and the door's,
 ## and none of them is here.
 
+## What it is about, words or a bound value reading them, for a screen reader alone (desc.gd).
+var about: Variant = ""
 var _local: Local
 var _gives: Variant
 
@@ -38,12 +40,21 @@ func is_selected() -> bool:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_ACCESSIBILITY_UPDATE:
-		Spoken.told(self, Spoken.name_of(self, "", ""), true, is_selected(), pressed)
+		Spoken.told(self, get_spoken(), true, is_selected(), pressed)
 
 
-## Drawn again, it may be the one chosen now: a screen reader is told again.
+## Its name to a screen reader (spoken.gd): it has no action to be called by.
+func get_spoken() -> String:
+	return Spoken.name_of(self, "", str(about.read()) if about is Bound else about)
+
+
+## Drawn again, it may be the one chosen now, or be about something else: a
+## screen reader is told again.
 func refresh() -> void:
 	super()
+	# read here so its moving alone draws this again, and its reader is told
+	if about is Bound:
+		about.read()
 	queue_accessibility_update()
 
 
@@ -63,5 +74,6 @@ func get_state() -> StringName:
 ## The builder's door: a local press in the region of the place being built into.
 static func build(ui: RefCounted, desc: RefCounted, parent: Node) -> Control:
 	var made: Control = ui.primitive(&"press_local").new(ui.chimes, ui.region(), desc.props["local"], desc.props["gives"], desc.props["style"])
+	made.about = desc.props.get("about", "")
 	ui.attach(made, parent, desc.facts)
 	return made

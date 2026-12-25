@@ -9,13 +9,17 @@ extends RefCounted
 ## THE ENGINE TELLS A READER OF ITS OWN BUTTONS AND LABELS, AND OF NOTHING
 ## DRAWN BY A SCRIPT, so a control built here was a nameless box. Whatever is
 ## pressed calls told() on the engine's NOTIFICATION_ACCESSIBILITY_UPDATE,
-## which comes only while a screen reader is running: nobody else pays.
+## which comes only while a screen reader is running: nobody else pays, but
+## for the reading of what a press is about as it draws, so that its moving
+## draws the press again and its reader is told.
 ##
 ## ITS NAME IS THE WORDS IT SHOWS, all of them, as a sighted reader has them.
 ## One showing none, or only a mark or a figure (a cross, an arrow, a 5), is
 ## called what its action does, in the register's words (actions.gd), then
 ## whatever it shows. One told what its action is about (Desc.about) says both
-## first, since a picture shows no name: "Open the book: Emma".
+## first, since a picture shows no name: "Open the book: Emma". One with no
+## action, which only sets a local, is told what it is about in place of a
+## mark: "Next: Emma", never "›".
 ##
 ## Measured on 4.6.2: the engine speaks to the readers of Windows, macOS and
 ## Linux, and to none on Android, iOS or the web.
@@ -45,8 +49,11 @@ static func named(on: Control, name: String, usable: bool, press: Callable) -> v
 static func name_of(on: Node, does: String, about: String) -> String:
 	# a word made to break between its letters has breaks no reader is to hear
 	var shown := ", ".join(words(on)).replace("\u200b", "")
-	if about == "" and (does == "" or shown.to_upper() != shown.to_lower()):
+	var lettered := shown.to_upper() != shown.to_lower()
+	if about == "" and (does == "" or lettered):
 		return shown
+	if does == "":
+		return about + (", " + shown if lettered else "")
 	return does + (": " if about + shown != "" else "") + about + (", " if about != "" and shown != "" else "") + shown
 
 

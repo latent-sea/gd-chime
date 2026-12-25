@@ -171,7 +171,8 @@ func absent_when_refused() -> RefCounted:
 
 ## What a pressable's action is about, words or a bound value reading them, for
 ## a screen reader alone: a picture's press is then "Open the book: Emma"
-## (spoken.gd). Nothing of it is drawn.
+## (spoken.gd). A local press has no action, so these are its name where it
+## shows a mark alone: "Next: Emma". Nothing of it is drawn.
 func about(words: Variant) -> RefCounted:
 	props["about"] = words
 	return self

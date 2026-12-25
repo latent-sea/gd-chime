@@ -12,7 +12,8 @@ extends SceneTree
 ## mouse or a finger goes down; typing and Enter change nothing (by_keys.gd).
 ## A press is called the words it shows; one showing none, or a mark alone,
 ## is called what its action does; one told what its action is about says
-## both, then what it shows; and breaks put between a word's letters are not
+## both, then what it shows, and is told again as that moves; one that sets a local, having no action, is told
+## what it is about in a mark's place, and told again as that moves; and breaks put between a word's letters are not
 ## told (spoken.gd). A field is called what its line does. Page down moves a page by its room less
 ## what is held over its top and an arrow's step, and again while held, End to
 ## its foot, Page up and Home back; Home in a line typed into is the line's; and
@@ -34,6 +35,7 @@ func _init() -> void:
 	root.size = Vector2i(400, 400)
 	await _verdict.states(_the_focus_is_drawn_for_a_reader_walking_it_and_never_for_one_pointing)
 	await _verdict.states(_a_press_is_called_what_it_shows_or_what_it_does_and_what_that_is_about)
+	await _verdict.states(_a_press_setting_a_local_is_called_its_words_or_for_a_mark_what_it_is_about)
 	await _verdict.states(_page_keys_move_a_page_by_what_it_shows_and_leave_a_line_and_a_page_left_still_alone)
 	quit(_verdict.deliver(get_script()))
 
@@ -77,7 +79,8 @@ func _a_press_is_called_what_it_shows_or_what_it_does_and_what_that_is_about() -
 	var made := Fixture.new(root, {&"adds": "add one", &"types": "name it"})
 	made.answer([&"adds", &"types"])
 	var ui := made.ui
-	var who := ui.bound(func() -> String: return "Emma")
+	var named := ui.local("Emma")
+	var who := ui.bound(func() -> String: return named.read())
 	var parts: Array = [ui.pressable(&"adds", {}, [ui.text("Go"), ui.text("on")]), ui.pressable(&"adds"), ui.pressable(&"adds", {}, [ui.text("+")]), ui.pressable(&"adds").about("Persuasion"),
 		ui.pressable(&"adds", {}, [ui.text("Bid")]).about(who), ui.pressable(&"adds", {}, [ui.text(BREAK.join(["E", "m", "m", "a"]))])]
 	# each named by its place among them
@@ -87,8 +90,42 @@ func _a_press_is_called_what_it_shows_or_what_it_does_and_what_that_is_about() -
 	await process_frame
 	var called: Array = range(parts.size()).map(func(at: int) -> String: return ui.node_named(StringName("p%d" % at)).get_spoken())
 	_verdict.check(called == ["Go, on", "add one", "add one: +", "add one: Persuasion", "add one: Emma, Bid", "Emma"], "each press called so: %s" % [called])
+	# what one is about moved, and nothing else of it: drawn again, which is when its reader is told
+	var drawn: int = ui.node_named(&"p4").refresh_count
+	var others: int = ui.node_named(&"p3").refresh_count
+	named.set_value("Persuasion")
+	await process_frame
+	await process_frame
+	_verdict.check(ui.node_named(&"p4").refresh_count > drawn and ui.node_named(&"p3").refresh_count == others and ui.node_named(&"p4").get_spoken() == "add one: Persuasion, Bid", "its reader is told again as what it is about moves, and no other press's: drawn %d times, then %d" % [drawn, ui.node_named(&"p4").refresh_count])
 	var line: Control = ui.node_named(&"line").find_children("*", "LineEdit", true, false)[0]
 	_verdict.check(line.accessibility_name == "name it", "and a line typed into, what it does: %s" % line.accessibility_name)
+	made.done()
+
+
+## A press that sets a local has no action to be called by: it is called its words, or for a mark alone what it is about.
+func _a_press_setting_a_local_is_called_its_words_or_for_a_mark_what_it_is_about() -> void:
+	var made := Fixture.new(root, {})
+	var ui := made.ui
+	var local := ui.local(1)
+	var who := ui.local("Emma")
+	var parts: Array = [ui.press_local(local, 2, [ui.text("›")]).about(local.map(func(now: int) -> String: return "Next: %d" % now)), ui.press_local(local, 3, [ui.text("Three")]), ui.press_local(local, 4, [ui.text("Four")]).about("Of five"),
+		ui.press_local(local, 5, [ui.text("›")]).about(who.map(func(now: String) -> String: return "Next: " + now))]
+	# each named by its place among them
+	for at: int in parts.size():
+		parts[at].named(StringName("p%d" % at))
+	ui.start(ui.app(&"app", [ui.column(parts)]))
+	await process_frame
+	var told := func() -> Array: return range(parts.size()).map(func(at: int) -> String: return ui.node_named(StringName("p%d" % at)).get_spoken())
+	var before: Array = told.call()
+	ui.node_named(&"p0").pressed()
+	await process_frame
+	# what one is about moved, and nothing else of it: drawn again, which is when its reader is told
+	var drawn: int = ui.node_named(&"p3").refresh_count
+	who.set_value("Persuasion")
+	await process_frame
+	await process_frame
+	_verdict.check(ui.node_named(&"p3").refresh_count > drawn and told.call()[3] == "Next: Persuasion", "its reader is told again as what it is about moves, its own local standing still: drawn %d times, then %d" % [drawn, ui.node_named(&"p3").refresh_count])
+	_verdict.check(before.slice(0, 3) == ["Next: 1", "Three", "Of five, Four"] and told.call()[0] == "Next: 2", "called so, and again as what it is about reads now: %s, then %s" % [before, told.call()])
 	made.done()
 
 

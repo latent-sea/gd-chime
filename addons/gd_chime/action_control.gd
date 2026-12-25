@@ -116,6 +116,8 @@ func get_about() -> String:
 ## Drawn again, it may say something else: a screen reader is told again.
 func refresh() -> void:
 	super()
+	# read here so its moving alone draws this again, and its reader is told
+	get_about()
 	queue_accessibility_update()
 
 

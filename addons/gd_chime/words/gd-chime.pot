@@ -650,13 +650,13 @@ msgstr ""
 msgid "Press a key or button..."
 msgstr ""
 
-#: addons/gd_chime/components/recipes/type_ahead.gd:82
+#: addons/gd_chime/components/recipes/type_ahead.gd:84
 msgid "%d match"
 msgid_plural "%d matches"
 msgstr[0] ""
 msgstr[1] ""
 
-#: addons/gd_chime/components/recipes/type_ahead.gd:82
+#: addons/gd_chime/components/recipes/type_ahead.gd:84
 msgid "No matches"
 msgstr ""
 
