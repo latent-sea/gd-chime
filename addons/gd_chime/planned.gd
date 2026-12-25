@@ -4,6 +4,7 @@ const ScrollFinger := preload("components/primitives/scroll_finger.gd")
 const PlannedBars := preload("components/primitives/planned_bars.gd")
 const Touch := preload("touch.gd")
 const WholeBorder := preload("whole_border.gd")
+const Spoken := preload("spoken.gd")
 ## The group every planned is in, so one laying out never reaches into another's words: those are its own plan's.
 const PLANNED := &"gd_chime_planned"
 
@@ -31,9 +32,8 @@ const PLANNED := &"gd_chime_planned"
 ## drawn over the pieces, so a piece scrolled into its room never hides it, and so is the square where both meet
 ## (planned_bars.gd). The arrows step by the look's `step`; a wheel steps the same, and a finger pans it (touch.gd).
 ## A FINGER ON A BAR IS THE BAR'S (touch.gd HOLDS): its thumb drags alone, never panned, so a list let go stays there.
-## ITS LEAST IS WHAT IT IS BUILT WITH, nothing unless a height of its own is given - a bar's: it takes the room it is
-## given and never asks for more, since whatever it holds that does not fit scrolls inside it. It clips what it holds
-## only while it scrolls, so a ground may reach past it.
+## ITS LEAST IS WHAT IT IS BUILT WITH, nothing unless a height of its own is given - a bar's: what does not fit scrolls
+## inside it. It clips what it holds only while it scrolls, so a ground may reach past it.
 ##
 ## IT STANDS WITH THE FLOOR'S OWN MACHINERY, not among the components, as fitted_text.gd does: it sets the size words are
 ## drawn at, which a component never does (convention_lint.py), and only as its plan says.
@@ -123,8 +123,7 @@ static func fields_in(piece: Node) -> Array[LineEdit]:
 	return found
 
 
-## Every label in a piece, its own internal ones among them: a text keeps the label its words are drawn in inside it;
-## none in a planned inside it, whose words its own plan sizes (fields_in).
+## Every label in a piece, its own internal ones among them, as a text keeps its own; none in a planned inside it (fields_in).
 static func labels_in(piece: Node) -> Array[Label]:
 	var found: Array[Label] = []
 	# the piece and everything under it, internal children included, but no planned's inside it
@@ -169,6 +168,8 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE:
 		_chimes.unfollow(self, &"plan")
 		return
+	if what == NOTIFICATION_ACCESSIBILITY_UPDATE:
+		Spoken.list_whole(self)
 	# laid out only once it has a room, its bars hidden till then, and never once its app is let go: no plan for nothing
 	_stale = _stale or what == NOTIFICATION_THEME_CHANGED
 	_shown_again = _shown_again or what == NOTIFICATION_VISIBILITY_CHANGED and is_visible_in_tree()
@@ -201,8 +202,7 @@ func _notification(what: int) -> void:
 	# each piece at its type size, then where the plan puts it, less how far it is scrolled
 	for at: int in held.size():
 		var type: int = _laid["types"][at]
-		# every word in the piece, sized as the plan says, or as its kind says where the plan leaves it; none of a piece
-		# that is itself planned, whose words its own plan sizes
+		# every word in the piece, sized as the plan says or as its kind says; none of one itself planned (fields_in)
 		for words: Control in [] if held[at].is_in_group(PLANNED) else Array(labels_in(held[at])) + Array(fields_in(held[at])):
 			# only where it moves: a size set again tells the words their look moved, which would lay this out again
 			if type > 0 and (not words.has_theme_font_size_override(&"font_size") or words.get_theme_font_size(&"font_size") != type):

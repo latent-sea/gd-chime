@@ -18,10 +18,14 @@ extends SceneTree
 ## is called what its line does. Page down moves a page by its room less
 ## what is held over its top and an arrow's step, and again while held, End to
 ## its foot, Page up and Home back; Home in a line typed into is the line's; and
-## a page asked to be left still stays (page_keys.gd).
+## a page asked to be left still stays; a page at its end, Page down moves the
+## next on the screen and Page up comes back the same way, the focus on either's
+## press starts there; and a pad's right stick moves them the same while it is
+## held over, and stops as it is let go (page_keys.gd).
 
 const Fixture := preload("res://tests/fixture.gd")
 const Themes := preload("res://addons/gd_chime/theme.gd")
+const Desc := preload("res://addons/gd_chime/components/primitives/desc.gd")
 const ByKeys := preload("res://addons/gd_chime/by_keys.gd")
 const Verdict := preload("res://tests/verdict.gd")
 
@@ -39,6 +43,7 @@ func _init() -> void:
 	await _verdict.states(_a_press_is_called_what_it_shows_or_what_it_does_and_what_that_is_about)
 	await _verdict.states(_a_press_setting_a_local_is_called_its_words_or_for_a_mark_what_it_is_about)
 	await _verdict.states(_page_keys_move_a_page_by_what_it_shows_and_leave_a_line_and_a_page_left_still_alone)
+	await _verdict.states(_at_a_page_s_end_the_next_is_moved_by_keys_and_by_a_pad_s_stick)
 	quit(_verdict.deliver(get_script()))
 
 
@@ -193,4 +198,66 @@ func _page_keys_move_a_page_by_what_it_shows_and_leave_a_line_and_a_page_left_st
 	await process_frame
 	_verdict.check(bar.value == 460.0, "a page asked to be left still stays: %s" % bar.value)
 	ByKeys.left_still.erase(&"app")
+	made.done()
+
+
+## The pad's right stick pushed this far down, or up.
+func _stick(over: float) -> void:
+	var event := InputEventJoypadMotion.new()
+	event.axis = JOY_AXIS_RIGHT_Y
+	event.axis_value = over
+	# through the engine's own input, which is asked where the stick stands
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+
+## A page of 700 in a window of 400 holding, at its foot, a list of 500 in a box of 200, and beside that one of 300 in 200.
+func _at_a_page_s_end_the_next_is_moved_by_keys_and_by_a_pad_s_stick() -> void:
+	var made := Fixture.new(root, {&"goes": "Go"})
+	made.answer([&"goes"])
+	var ui := made.ui
+	var list := func(tall: float, named: StringName) -> Desc:
+		return ui.planned([ui.surface(Themes.SURFACE), ui.pressable(&"goes", {}, [ui.text("Go")])], func(room: Vector2, _on: Control) -> Dictionary:
+			return {"rects": [Rect2(0, 0, room.x, tall), Rect2(0, 0, 60, 40)], "types": [0, 0], "size": Vector2(room.x, tall)}, &"Planned").named(named)
+	var plan := func(room: Vector2, _on: Control) -> Dictionary:
+		return {"rects": [Rect2(0, 500, 200, 200), Rect2(200, 500, 150, 200)], "types": [0, 0], "size": Vector2(room.x, 700)}
+	ui.start(ui.app(&"app", [ui.planned([list.call(500.0, &"left"), list.call(300.0, &"right")], plan, &"Planned").named(&"page").grow()]))
+	await process_frame
+	await process_frame
+	var bars: Array = [&"page", &"left", &"right"].map(func(named: StringName) -> ScrollBar: return ui.node_named(named).bars()[0])
+	var stand := func() -> Array: return bars.map(func(bar: ScrollBar) -> float: return roundf(bar.value))
+	if root.gui_get_focus_owner() != null:
+		root.gui_get_focus_owner().release_focus()
+	var seen: Array = []
+	# to every end and one press past the last, then back to every top
+	for key: Key in [KEY_END, KEY_END, KEY_END, KEY_END, KEY_HOME, KEY_HOME, KEY_HOME, KEY_HOME]:
+		root.push_input(_key(key))
+		await process_frame
+		seen.append(stand.call())
+	_verdict.check(seen == [[300.0, 0.0, 0.0], [300.0, 300.0, 0.0], [300.0, 300.0, 100.0], [300.0, 300.0, 100.0], [300.0, 300.0, 0.0], [300.0, 0.0, 0.0], [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]],
+		"End goes on to each list as the one before is at its end, and Home back: %s" % [seen])
+	(ui.node_named(&"right").find_children("*", "Control", true, false).filter(func(part: Node) -> bool: return part.get("action") == &"goes")[0] as Control).grab_focus()
+	await process_frame
+	root.push_input(_key(KEY_END))
+	await process_frame
+	_verdict.check(stand.call()[2] == 100.0 and stand.call()[1] == 0.0, "with the focus in a list, that one is moved first: %s" % [stand.call()])
+	# each back to its top, and the focus let go
+	for bar: ScrollBar in bars:
+		bar.value = 0.0
+	root.gui_get_focus_owner().release_focus()
+	_stick(1.0)
+	var limit := Time.get_ticks_msec() + 10000
+	# held over until every one is at its end
+	while stand.call() != [300.0, 300.0, 100.0] and Time.get_ticks_msec() < limit:
+		await process_frame
+	_verdict.check(stand.call() == [300.0, 300.0, 100.0], "the right stick held down moves each in turn to its end: %s" % [stand.call()])
+	_stick(-1.0)
+	# held up a little, until the last has moved back
+	while stand.call()[2] == 100.0 and Time.get_ticks_msec() < limit:
+		await process_frame
+	_stick(0.0)
+	await process_frame
+	var left: Array = stand.call()
+	await create_timer(0.3).timeout
+	_verdict.check(left[2] < 100.0 and stand.call() == left, "pushed up it goes back, and let go it stops: %s, then %s" % [left, stand.call()])
 	made.done()

@@ -2,8 +2,8 @@ extends RefCounted
 
 const ByKeys := preload("by_keys.gd")
 
-## Page up, Page down, Home and End on whatever page the reader is on: what
-## a wheel does, for a reader with a keyboard.
+## Page up, Page down, Home and End, and a pad's right stick, on whatever page
+## the reader is on: what a wheel does, for a reader with a keyboard or a pad.
 ##
 ## gd-chime. MIT licensed; see the LICENCE file at the root of this folder.
 ##
@@ -16,9 +16,15 @@ const ByKeys := preload("by_keys.gd")
 ## one with the most room. A planned piece (planned.gd) and an engine scroll
 ## (scroll.gd) are both pages.
 ##
+## AT A PAGE'S END THE NEXT IS MOVED, so every list on the screen is reached:
+## the pages in the tree's order, round from that first one. Down goes on from
+## the page last moved to the next with further to go, and up goes back from it
+## the same way; the focus moved, or that page gone, it is the first again.
+##
 ## HOW FAR: a room of it, less what its plan holds over the top and one
 ## arrow's step, so the last line read is still there to read on from; Home
-## and End to its ends. A key held repeats. The focus stays where it was, and
+## and End to its ends. A key held repeats. The stick, held over, moves it all
+## the while, faster the further it is pushed. The focus stays where it was, and
 ## walking it on brings the page back to it.
 ##
 ## It must never move a page asked to be left where it is (by_keys.gd,
@@ -27,32 +33,84 @@ const ByKeys := preload("by_keys.gd")
 const PLANNED := &"gd_chime_planned"
 ## Each of the engine's actions for these keys, as how many rooms down it goes, an end being further than any page.
 const ROOMS: Dictionary[StringName, float] = {&"ui_page_up": -1.0, &"ui_page_down": 1.0, &"ui_home": -INF, &"ui_end": INF}
+## The pad's stick that moves a page, how far it is over before it counts, and how many rooms a second it goes pushed right over.
+const STICK := JOY_AXIS_RIGHT_Y
+const STICK_FROM := 0.2
+const STICK_ROOMS := 1.5
+
+static var _last: WeakRef = weakref(null)  # the page last moved
+static var _lit: WeakRef = weakref(null)  # the control holding the focus as it was
+static var _owed := 0.0  # how far the stick has gone and no page has moved yet, less than a pixel of one
 
 
-## The page in `layer`, the place the reader's layer is built from, scrolled as this key says: whether one was there to scroll.
+## A page in `layer`, the place the reader's layer is built from, scrolled as this key says: whether one was there to scroll.
 static func scrolled(event: InputEvent, layer: Node) -> bool:
-	var page := _page_in(layer) if event is InputEventKey and event.is_pressed() else null
-	if page == null:
+	if not event is InputEventKey or not event.is_pressed():
 		return false
 	# each action, for the one this key is
 	for action: StringName in ROOMS:
 		if event.is_action(action, true):
-			var bar := _down_of(page)
-			bar.value = clampf(bar.value + ROOMS[action] * maxf(bar.page - _held_over(page) - maxf(bar.custom_step, 0.0), 1.0), 0.0, bar.max_value - bar.page)
-			return true
+			return _moved(layer, signf(ROOMS[action]), func(page: Control, bar: ScrollBar) -> float: return ROOMS[action] * maxf(bar.page - _held_over(page) - maxf(bar.custom_step, 0.0), 1.0))
 	return false
 
 
-static func _page_in(layer: Node) -> Control:
+## A page in `layer` scrolled by the stick `pushed` so far down, or up, for `seconds`.
+static func pushed_by(pushed: float, seconds: float, layer: Node) -> void:
+	_owed += signf(pushed) * (absf(pushed) - STICK_FROM) / (1.0 - STICK_FROM) * STICK_ROOMS * seconds
+	_moved(layer, signf(_owed), func(_page: Control, bar: ScrollBar) -> float:
+		# an engine's scroll stands on whole pixels, so less than one is owed to the next frame
+		var by := float(int(_owed * bar.page))
+		_owed -= by / bar.page
+		return by)
+	# with every page at its end nothing is owed for long, so pushed back it moves at once
+	_owed = clampf(_owed, -0.1, 0.1)
+
+
+## Whether the stick stands far enough over to move a page.
+static func is_over(pushed: float) -> bool:
+	return absf(pushed) > STICK_FROM
+
+
+## The page the reader is on, or the next that way with further to go, moved as far as `far` says of it: whether there is one.
+static func _moved(layer: Node, way: float, far: Callable) -> bool:
+	var pages := _pages_in(layer)
+	if pages.is_empty():
+		return false
 	var on := layer.get_viewport().gui_get_focus_owner()
+	var from := maxi(0, pages.find(_last.get_ref())) if _lit.get_ref() == on else 0
+	# from the page last moved on to the last of them, or back to the first, then the rest
+	var ahead := pages.slice(from) + pages.slice(0, from)
+	if way < 0.0:
+		ahead = pages.slice(0, from + 1)
+		ahead.reverse()
+		var rest := pages.slice(from + 1)
+		rest.reverse()
+		ahead += rest
+	# each in turn, for the first with further to go
+	for page: Control in ahead:
+		var bar := _down_of(page)
+		var foot := bar.max_value - bar.page
+		if (bar.value > 0.5 if way < 0.0 else bar.value < foot - 0.5):
+			bar.value = clampf(bar.value + far.call(page, bar), 0.0, foot)
+			_last = weakref(page)
+			_lit = weakref(on)
+			break
+	return true
+
+
+## Every page showing a bar down, in the tree's order round from the one the reader is on: the innermost holding the focus, or the one with the most room.
+static func _pages_in(layer: Node) -> Array:
+	var on := layer.get_viewport().gui_get_focus_owner()
+	var pages: Array = layer.find_children("*", "Container", true, false).filter(_scrolls)
 	var best: Control = null
-	# every page showing a bar down, outermost first, so the last holding the focus is the innermost
-	for page: Control in layer.find_children("*", "Container", true, false).filter(_scrolls):
+	# outermost first, so the last holding the focus is the innermost
+	for page: Control in pages:
 		var holds := on != null and page.is_ancestor_of(on)
 		var best_holds := best != null and on != null and best.is_ancestor_of(on)
 		if best == null or holds or not best_holds and page.size.x * page.size.y > best.size.x * best.size.y:
 			best = page
-	return best
+	var first := maxi(0, pages.find(best))
+	return pages.slice(first) + pages.slice(0, first)
 
 
 static func _scrolls(part: Control) -> bool:

@@ -129,6 +129,7 @@ func _notification(what: int) -> void:
 	match what:
 		NOTIFICATION_SORT_CHILDREN:
 			_arrange()
+		NOTIFICATION_VISIBILITY_CHANGED when not visible or is_visible_in_tree(): queue_accessibility_update()  # a reader told of it (spoken.gd)
 		NOTIFICATION_CHILD_ORDER_CHANGED:
 			# every part given facts, forgetting one that is no longer a child here
 			for part: Control in _facts.keys():

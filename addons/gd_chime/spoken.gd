@@ -24,8 +24,39 @@ extends RefCounted
 ## Measured on 4.6.2: the engine speaks to the readers of Windows, macOS and
 ## Linux, and to none on Android, iOS or the web.
 ##
+## A HIDDEN PART WITH PARTS INSIDE IT CAN CUT A READER'S LIST SHORT. Measured
+## on 4.6.2 through Linux's accessibility bus, in a project with nothing else in
+## it: a shown part holding nothing that a reader skips - a plain node, a
+## drawing - and then a hidden one holding parts, and whatever comes after is
+## never listed. Where the shown one holds anything at all, all of it is. So
+## whoever keeps pages or pieces hidden (easel_canvas.gd, planned.gd) has a
+## plain node put in each shown one that would cut the list (list_whole). A
+## reader is told nothing of it, and nothing is drawn or laid out for it.
+##
+## AND ONE HIDDEN AFTER IT WAS SHOWN STAYS IN THE LIST till it is told again,
+## measured the same way: the engine's own button tells itself, a label or a
+## container does not. So the kinds here queue their own telling on
+## NOTIFICATION_VISIBILITY_CHANGED, which does nothing without a reader, and
+## list_whole tells again whichever hidden part it meets. Only the part hidden
+## is told: what is inside goes with it.
+##
+## WHAT IS BUILT WHILE IT IS HIDDEN IS NOT KNOWN TO A READER ONCE IT IS SHOWN, on
+## Linux, and letting it go then ends the link as well: only what changes as an
+## app's frame (easel.gd) or a page (place.gd) is shown is looked at, and what
+## stands in it need not (AccessKit's issue 657). So as one is shown each control in it is given a
+## description of nothing to say, MARK, taken away again once it has been told
+## (frame_told).
+##
 ## It must never say more than the screen does: a name is no place for a
 ## result the reader has not been shown.
+
+## A description a reader says nothing for: spaces of no width, one more each time up to MARKS, so never the last one again.
+const MARK := "\u200b"
+const MARKS := 4
+## What a frame is marked with while what it holds wears MARK.
+const MARKED := &"gd_chime_reader_marked"
+
+static var _marks := 0  # how many times a frame has been marked
 
 
 ## `on` told to the reader as a button of this name; `chosen` null for one that is never the one chosen.
@@ -70,3 +101,53 @@ static func words(on: Node) -> PackedStringArray:
 		else:
 			all.append_array(words(part))
 	return all
+
+
+## `on`'s parts listed whole though some are hidden, told on each NOTIFICATION_ACCESSIBILITY_UPDATE of its own, so only while a
+## reader runs: a part hidden or shown later tells it again.
+static func list_whole(on: Node) -> void:
+	var last: Node = null  # the last shown part, while it holds nothing and nothing after it does
+	# each part in order, internal ones among them, as the engine lists them
+	for part: Node in on.get_children(true):
+		if not _hidden(part):
+			last = part if part.get_child_count(true) == 0 else null
+			continue
+		part.queue_accessibility_update.call_deferred()
+		if last != null and part.get_child_count(true) > 0:
+			# once the engine has told every part, as above, since it is going through them now
+			_holds_one.call_deferred(last.get_instance_id())
+			last = null
+
+
+## The part of this id given a plain node to hold, where it is still there and holds nothing: internal, so no walk of its pieces meets it.
+static func _holds_one(id: int) -> void:
+	var part := instance_from_id(id) as Node
+	if part != null and part.get_child_count(true) == 0:
+		part.add_child(Node.new(), false, Node.INTERNAL_MODE_BACK)
+
+
+## An app's frame or a page, as each of its notifications comes: a reader told it is hidden, or shown with all it holds. Nothing without one.
+static func frame_told(frame: Control, what: int) -> void:
+	if what == Node.NOTIFICATION_ACCESSIBILITY_UPDATE and frame.has_meta(MARKED):
+		frame.remove_meta(MARKED)
+		_mark.call_deferred(frame.get_instance_id(), "")
+	if what != CanvasItem.NOTIFICATION_VISIBILITY_CHANGED or not frame.is_inside_tree() or not frame.get_tree().is_accessibility_enabled():
+		return
+	frame.queue_accessibility_update()
+	if frame.is_visible_in_tree():
+		frame.set_meta(MARKED, true)
+		_marks += 1
+		_mark(frame.get_instance_id(), MARK.repeat(_marks % MARKS + 1))
+
+
+## Every control in the frame of this id described by `words`, where it still stands.
+static func _mark(id: int, words: String) -> void:
+	var frame := instance_from_id(id) as Control
+	# each control in it, however deep
+	for part: Control in frame.find_children("*", "Control", true, false) if frame != null else []:
+		part.accessibility_description = words
+		part.queue_accessibility_update()
+
+
+static func _hidden(part: Node) -> bool:
+	return part is CanvasItem and not (part as CanvasItem).visible

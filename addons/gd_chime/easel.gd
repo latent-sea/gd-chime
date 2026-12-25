@@ -7,6 +7,7 @@ const Touch := preload("touch.gd")
 const Handheld := preload("handheld.gd")
 const EaselReadings := preload("easel_readings.gd")
 const ByKeys := preload("by_keys.gd")
+const Spoken := preload("spoken.gd")
 
 ## The easel: the rect a host gives an application, with the application's
 ## canvas drawn at the base size on it and stretched to fit - the window's
@@ -43,16 +44,15 @@ const ByKeys := preload("by_keys.gd")
 ## size, times the system's zoom (`reads_zoom`, 1 until a host sets another) and scale_by; the canvas holds what the
 ## rect has room for, so a big screen shows more, never the same larger. The least, fit and floor go unused.
 ##
-## A KEY GOES TO THE APP HOLDING THE FOCUS. The engine keeps one focus across every viewport in a window, gives a
-## key to the viewport holding it, and offers one that viewport leaves untaken to every other container's viewport
-## before the host (measured on 4.6.2). So a key or a pad button goes on to the canvas only while a control here
-## holds that focus - or, while nothing in the window holds it, while a control here held it last, since a focused
-## control hidden or freed must not leave its app deaf. A HIDDEN APP IS PASSED OVER: one that takes the focus while
-## hidden, stood up ready behind another, or is hidden after, leaves the keys to the app shown that held it last.
-## One this app takes is handled and never reaches the host, one it leaves goes on to the game, and another app
-## never hears it. Which app held the focus last in a window is the floor's own to keep, never the window's, so
-## nothing outside an app notices it. The easel takes no focus itself, so a click on the canvas's bare ground leaves
-## the focus where it was.
+## A KEY GOES TO THE APP HOLDING THE FOCUS. The engine keeps one focus across every viewport in a window, gives a key
+## to the viewport holding it, and offers one that viewport leaves untaken to every other container's viewport before
+## the host (measured on 4.6.2). So a key or a pad button goes on to the canvas only while a control here holds that
+## focus - or, while nothing in the window holds it, while a control here held it last, since a focused control hidden
+## or freed must not leave its app deaf. A HIDDEN APP IS PASSED OVER: one that takes the focus while hidden, stood up
+## ready behind another, or is hidden after, leaves the keys to the app shown that held it last. One this app takes
+## never reaches the host, one it leaves goes on to the game, and another app never hears it. Which app held the focus
+## last is the floor's own to keep, so nothing outside an app notices it. The easel takes no focus itself, so a click
+## on the canvas's bare ground leaves the focus where it was.
 ##
 ## TURNING SWAPS THE BASE. A rect on its end drawn at a landscape base would
 ## be fitted by the width, every word shrunk to a stamp; so the base turns
@@ -78,10 +78,9 @@ const ByKeys := preload("by_keys.gd")
 ##
 ## THE READER MAY ASK IT LARGER OR SMALLER (scale_by, which multiplies the
 ## fitted scale and the least alike), but NEVER UNDER THE FLOOR. The scale the
-## least pixel asks for is lowered where
-## it would leave the safe room's short side under the look's Shape/floor, in
-## base pixels: on a small window the type is drawn smaller rather than any
-## screen given less room than it is designed at (safe_area.gd).
+## least pixel asks for is lowered where it would leave the safe room's short
+## side under the look's Shape/floor, in base pixels: on a small window the type
+## is drawn smaller rather than any screen given less room than it is designed at (safe_area.gd).
 ##
 ## THE GROUND IS ITS OWN. The canvas paints the look's ground across the whole rect, so a light look is light to
 ## the edge where nothing draws; the window's clear colour is never touched. The look is the canvas's Theme - a
@@ -200,6 +199,7 @@ func _notification(what: int) -> void:
 		fit()
 	elif what == NOTIFICATION_RESIZED:
 		fit()
+	Spoken.frame_told(self, what)
 
 
 ## The canvas fitted to the rect: the base turned with it; the scale, the one

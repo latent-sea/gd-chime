@@ -17,7 +17,11 @@ extends SceneTree
 ## release build); and a share too small for one part still joins and frees
 ## one each frame, so an app is always built, and always gone, in the end: a
 ## frame that took none where its two readings of the clock fell in two
-## microseconds never built one on a slower machine (24 Dec).
+## microseconds never built one on a slower machine (24 Dec); and an app
+## freed by what holds it while it is taken down stops being taken down: it
+## holds nothing of it after, its chimes gone, and says nothing out loud
+## (T-894: a game freed with its host mid take-down, the host freed as the
+## engine ended, held the app's wiring and its journal and was said leaked).
 ##
 ## A FRAME IS JUDGED BY THE WORK DONE IN IT, NOT BY THE CLOCK ON THE WALL,
 ## where the machine says (Linux: the main thread's time on a processor,
@@ -107,6 +111,7 @@ func _init() -> void:
 	await _verdict.states(_the_same_app_stood_again_while_the_first_goes_stands_and_answers_its_own)
 	await _verdict.states(_a_holder_standing_a_frame_with_nothing_in_it_says_nothing)
 	await _verdict.states(_a_share_of_nothing_still_joins_and_frees_a_part_each_frame)
+	await _verdict.states(_an_app_freed_by_its_holder_while_taken_down_stops_being_taken_down)
 	OS.remove_logger(_hearing)
 	quit(_verdict.deliver(get_script()))
 
@@ -268,3 +273,30 @@ func _a_share_of_nothing_still_joins_and_frees_a_part_each_frame() -> void:
 		await process_frame
 		frames += 1
 	_verdict.check(frames > HELD_ROWS and not is_instance_valid(app), "and a share of nothing takes it down a part a frame until it is gone: %d frames" % frames)
+
+
+func _an_app_freed_by_its_holder_while_taken_down_stops_being_taken_down() -> void:
+	var holder := Control.new()
+	holder.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_child(holder)
+	var app := Big.new()
+	app.set_anchors_preset(Control.PRESET_FULL_RECT)
+	holder.add_child(app)
+	# frames until the app stands and is laid out
+	for frame: int in 4:
+		await process_frame
+	var heard := _hearing.said.size()
+	var wiring: WeakRef = weakref(app.chimes)
+	_hidden(app)
+	await process_frame
+	app.let_go(BUDGET_MSEC)
+	# two frames into the take-down, its walk under way
+	for frame: int in 2:
+		await process_frame
+	var going := is_instance_valid(app)
+	holder.free()
+	# frames for the take-down to come to its next step and stop
+	for frame: int in 4:
+		await process_frame
+	_verdict.check(going and wiring.get_ref() == null and _hearing.said.size() == heard,
+		"an app freed with its holder while it is taken down stops being taken down, holds nothing of it after, its chimes gone, and says nothing: still going when freed %s, chimes gone %s, %s" % [going, wiring.get_ref() == null, _hearing.said.slice(heard)])

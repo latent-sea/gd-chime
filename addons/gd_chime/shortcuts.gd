@@ -43,7 +43,10 @@ const PageKeys := preload("page_keys.gd")
 ##
 ## A KEY NO ACTION IS ON may move the page: Page up, Page down, Home and End
 ## (page_keys.gd), which repeat while held as no shortcut does. A line typed
-## into keeps Home and End, and Page up and Page down are taken before it.
+## into keeps Home and End, and Page up and Page down are taken before it. A
+## PAD'S RIGHT STICK moves the same page while it is held over: the engine tells
+## of a stick only as it moves, so where it stands is asked every frame till it
+## is let go, or the app is no longer shown.
 ##
 ## THE CANCEL KEY IS NEVER TYPED. A line being typed into takes Escape for
 ## itself - it stops editing - so a pop-up whose line has the focus, the
@@ -58,6 +61,7 @@ const PageKeys := preload("page_keys.gd")
 var _map: Inputs
 var _driver: Driver
 var _commands: Commands
+var _pad := 0  # the pad whose right stick was last pushed over
 
 
 func _init(map: Inputs, moves: Driver, door: Commands) -> void:
@@ -66,12 +70,30 @@ func _init(map: Inputs, moves: Driver, door: Commands) -> void:
 	_commands = door
 
 
+func _ready() -> void:
+	set_process(false)
+
+
+## A page moved a frame's worth by the stick held over, until it is let go.
+func _process(delta: float) -> void:
+	var over := Input.get_joy_axis(_pad, PageKeys.STICK)
+	var easel := get_viewport().get_parent() as Control
+	if not PageKeys.is_over(over) or easel != null and not easel.is_visible_in_tree():
+		set_process(false)
+	elif not _driver.get_top().is_empty():
+		PageKeys.pushed_by(over, delta, _driver.index.place_named(_driver.get_top()[0]))
+
+
 ## Every key and pad button as it arrives, whatever takes it: which device the
 ## player is on now.
 func _input(event: InputEvent) -> void:
 	# Page up and Page down while a line is typed into: a line of one row has nowhere to go by them, and takes them all the same
 	if get_viewport().gui_get_focus_owner() is LineEdit and (event.is_action_pressed(&"ui_page_up", true, true) or event.is_action_pressed(&"ui_page_down", true, true)):
 		_unhandled_input(event)
+	var stick := event as InputEventJoypadMotion
+	if stick != null and stick.axis == PageKeys.STICK and PageKeys.is_over(stick.axis_value):
+		_pad = stick.device
+		set_process(true)
 	if not event.is_pressed() or event.is_echo():
 		return
 	var input := Inputs.of_event(event)

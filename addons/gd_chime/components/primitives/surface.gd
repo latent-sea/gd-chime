@@ -80,6 +80,9 @@ func _notification(what: int) -> void:
 		_read_look()
 	if what == NOTIFICATION_PREDELETE and _chimes != null:
 		_chimes.stop_all(self)
+	# a reader told it is hidden, or shown (spoken.gd)
+	if what == NOTIFICATION_VISIBILITY_CHANGED and (not visible or is_visible_in_tree()):
+		queue_accessibility_update()
 	# the engine turns processing on as a script defining _process is ready: a ground that never moves turns it off again
 	if what == NOTIFICATION_READY:
 		set_process(_moves)

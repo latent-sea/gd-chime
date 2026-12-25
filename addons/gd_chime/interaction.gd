@@ -76,8 +76,7 @@ const ByKeys := preload("by_keys.gd")
 ## 4.6.2 - so this answers the pointer, focus, leaving the tree and its own
 ## count-down, the level above answers its own, and nothing is passed on. The
 ## count-down runs on the engine's internal process, and only while a press is
-## held, because presentation.gd owns _process and only the chimes connect a
-## signal.
+## held: presentation.gd owns _process and only the chimes connect a signal.
 ##
 ## THREE OF THESE MOMENTS ARE ALSO BELLS, for whatever watches what a person
 ## does without being one of the controls it happens to: the pointer arriving,
@@ -130,6 +129,7 @@ func _notification(what: int) -> void:
 			_let_go()
 			_follow_focus()
 		NOTIFICATION_EXIT_TREE: _let_go()
+		NOTIFICATION_VISIBILITY_CHANGED when not visible or is_visible_in_tree(): queue_accessibility_update()  # a reader told of it (spoken.gd)
 		NOTIFICATION_INTERNAL_PROCESS: _count_down()
 
 

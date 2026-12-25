@@ -2,6 +2,7 @@ extends Container
 
 const Themes := preload("theme.gd")
 const Shift := preload("components/primitives/shift.gd")
+const Spoken := preload("spoken.gd")
 
 ## The surface every application stands on: the look's ground painted across
 ## the whole of the easel's rect, and every piece standing on it - the app,
@@ -75,6 +76,8 @@ func get_drawn() -> Array[StyleBox]:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_THEME_CHANGED:
 		queue_redraw()
+	elif what == NOTIFICATION_ACCESSIBILITY_UPDATE:
+		Spoken.list_whole(self)
 	elif what == NOTIFICATION_SORT_CHILDREN:
 		var safe := get_safe()
 		# every Control standing on the canvas, laid in the safe rect; the models beside them draw nothing and are left

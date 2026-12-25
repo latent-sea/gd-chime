@@ -39,6 +39,13 @@ extends RefCounted
 ##
 ## The app is expected hidden and stopped by whoever lets it go: it is not
 ## drawn or laid out the frames it is taken down, so nothing is drawn half gone.
+##
+## AN APP FREED BY WHAT HOLDS IT while it is taken down - its host freed with
+## it - is taken down no further: each frame it goes on from begins by asking
+## whether the app is still there, and where it is not, the take-down ends and
+## holds nothing of it. Gone on, it would walk and free what is freed already;
+## held, the app's chimes and all they reach would outlive it, said leaked as
+## the engine ends (T-894).
 
 ## The most nodes freed in one go: about 10 ms of freeing on that slow machine.
 const BOUND := 250
@@ -57,6 +64,9 @@ static func over_frames(app: Node, canvas: Node, jobs: Node, chimes: RefCounted,
 	# each node being walked, deepest last: [the node, its children newest first, the next of them, where its parts begin in order, the nodes it holds]
 	var walking: Array = []
 	await tree.process_frame
+	# freed with what held it meanwhile: nothing of it is left to take down
+	if not is_instance_valid(app):
+		return
 	# a frame at a time: the walk taken on until the frame's share is spent
 	while piece < built.size() or not walking.is_empty():
 		var began := Time.get_ticks_usec()
@@ -81,6 +91,9 @@ static func over_frames(app: Node, canvas: Node, jobs: Node, chimes: RefCounted,
 			if not walking.is_empty():
 				walking.back()[4] += at[4]
 		await tree.process_frame
+		# freed with what held it meanwhile: nothing of it is left to take down
+		if not is_instance_valid(app):
+			return
 	var next := 0
 	# a frame at a time: parts freed in order until the frame's share is spent
 	while next < order.size():
@@ -92,6 +105,9 @@ static func over_frames(app: Node, canvas: Node, jobs: Node, chimes: RefCounted,
 				order[next].free()
 			next += 1
 		await tree.process_frame
+		# freed with what held it meanwhile: nothing of it is left to take down
+		if not is_instance_valid(app):
+			return
 	app.queue_free()
 
 
