@@ -11,7 +11,9 @@ extends SceneTree
 ## and never written over - left where it is if it cannot be moved - while
 ## every model starts as it is; a section that is not a model's is said; and
 ## a file in a folder not there yet - a fresh user:// - has its folder made
-## and is written, never kept only in memory.
+## and is written, never kept only in memory. A change a write was refused is
+## in the file once the way is clear and the application is left, by its
+## window's close or by a Quit of its own, without waiting out the second.
 ##
 ## A write, or a move aside, is made to fail by a folder standing where it
 ## would put its file, which refuses it on Linux as on Windows (a file held
@@ -92,6 +94,8 @@ func _init() -> void:
 	await _verdict.states(_a_file_that_is_not_settings_is_moved_aside_said_and_never_written_over)
 	_clear()
 	await _verdict.states(_a_file_in_a_folder_not_there_yet_has_the_folder_made_and_is_written)
+	_clear()
+	await _verdict.states(_a_write_refused_is_made_as_the_application_is_left)
 	_clear()
 	OS.remove_logger(_hearing)
 	quit(_verdict.deliver(get_script()))
@@ -207,6 +211,27 @@ func _a_change_in_the_frame_the_window_is_asked_to_close_is_written() -> void:
 	var written: Variant = JSON.parse_string(FileAccess.get_file_as_string(PATH))
 	_verdict.check(written is Dictionary and written["panels"] == run.panels.saved() and written["panels"] != before["panels"], "asked to close, the change is written at once: %s" % [written])
 	run.done()
+
+
+## A write refused, then the way cleared and the application left before the second is up: by the window's close, then by
+## a Quit of its own, last of all, since it asks this very run to end (code review 4: a failed write, then quit).
+func _a_write_refused_is_made_as_the_application_is_left() -> void:
+	# each way of leaving, and what it is called
+	for left: Array in [["the window's close", func() -> void: root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)], ["its own Quit", func() -> void: SettingsFile.quits(self)]]:
+		var run := Run.new(root)
+		DirAccess.make_dir_absolute(WRITING)
+		var said := _hearing.said.size()
+		run.panels.told(&"folds_the_list", {})
+		await process_frame
+		await process_frame
+		var refused: bool = _hearing.said.size() == said + 1
+		DirAccess.remove_absolute(WRITING)
+		var before: String = FileAccess.get_file_as_string(PATH)
+		left[1].call()
+		var after: String = FileAccess.get_file_as_string(PATH)
+		var written: Variant = JSON.parse_string(after)
+		_verdict.check(refused and before != after and written is Dictionary and written["panels"] == run.panels.saved(), "refused, the way cleared and the application left by %s, the change is in the file: %s" % [left[0], after])
+		run.done()
 
 
 func _a_file_that_is_not_settings_is_moved_aside_said_and_never_written_over() -> void:

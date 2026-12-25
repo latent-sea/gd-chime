@@ -31,6 +31,7 @@ extends SceneTree
 ## locale is the game's, followed by every app whoever sets it; and the bus
 ## is the game's, read by both apps, a player's choice in one heard in both.
 
+const Easel := preload("res://addons/gd_chime/easel.gd")
 const ChimeApp := preload("res://addons/gd_chime/chime_app.gd")
 const Fixture := preload("res://tests/fixture.gd")
 const Verdict := preload("res://tests/verdict.gd")
@@ -405,6 +406,13 @@ func _a_hidden_app_leaves_the_keys_to_the_one_shown_whether_it_took_the_focus_be
 	_yard.visible = false
 	await _key(KEY_P)
 	_verdict.check(_stall.counter.told_actions == [PRESSES, PRESSES] and _yard.counter.told_actions == [PRESSES], "the yard hidden again, the stall hears its key again: %s %s" % [_stall.counter.told_actions, _yard.counter.told_actions])
+	press.grab_focus()
+	var in_the_stall := Easel.focus_in(root)
+	_stall.visible = false
+	var in_none := Easel.focus_in(root)
+	_yard.visible = true
+	(_yard.ui.node_named(&"press") as Control).grab_focus()
+	_verdict.check(in_the_stall == press and in_none == null and Easel.focus_in(root) == _yard.ui.node_named(&"press"), "whoever asks which press has the focus, for a screen reader, is told the shown app's, and none while no app shows: %s %s" % [in_the_stall, in_none])
 	_done()
 
 

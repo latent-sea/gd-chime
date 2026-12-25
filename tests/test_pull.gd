@@ -3,7 +3,8 @@ extends SceneTree
 ## What must be true of pull to refresh (pull.gd): a list at its top drawn
 ## down opens what it says, armed once that stands whole; let go armed it
 ## refreshes, once, and stays open until the refresh lands; let go short it
-## closes and does nothing; a list not at its top scrolls back instead; and
+## closes and does nothing, as it does armed when the system cancels the
+## touch; a list not at its top scrolls back instead; and
 ## a refresh begun any other way opens it too.
 ##
 ## gd-chime. MIT licensed; see the LICENCE file at the root of this folder.
@@ -37,6 +38,7 @@ func _init() -> void:
 	await _verdict.states(_drawn_down_at_the_top_it_opens_and_arms_once_whole)
 	await _verdict.states(_let_go_armed_it_refreshes_once_and_stays_open_until_it_lands)
 	await _verdict.states(_let_go_short_it_closes_and_does_nothing)
+	await _verdict.states(_armed_and_the_touch_cancelled_by_the_system_it_closes_and_does_nothing)
 	await _verdict.states(_a_list_not_at_its_top_scrolls_back_instead)
 	await _verdict.states(_a_refresh_begun_by_a_press_opens_it_too)
 	quit(_verdict.deliver(get_script()))
@@ -146,6 +148,22 @@ func _let_go_short_it_closes_and_does_nothing() -> void:
 	await _drawn([Vector2(0, 20), Vector2(0, 20)], true)
 	await process_frame
 	_verdict.check(_asked.is_empty() and _pull.get_open() == 0.0 and _phase() == "resting", "let go short, nothing is asked and it closes: %s, %s" % [_pull.get_open(), _phase()])
+	_done()
+
+
+## Armed, then the touch cancelled by the system - a call, a system gesture - not lifted (code review 4, item 3).
+func _armed_and_the_touch_cancelled_by_the_system_it_closes_and_does_nothing() -> void:
+	await _standing()
+	await _drawn([Vector2(0, 40), Vector2(0, _tall() * 3.0)], false)
+	await process_frame
+	var armed := _phase()
+	var cancelled := InputEventScreenTouch.new()
+	cancelled.position = root.get_final_transform() * Vector2(900, 340.0 + _tall() * 3.0)
+	cancelled.canceled = true
+	Input.parse_input_event(cancelled)
+	await process_frame
+	await process_frame
+	_verdict.check(armed == "armed" and _asked.is_empty() and _pull.get_open() == 0.0 and _phase() == "resting", "armed and the touch cancelled, nothing is asked and it closes: %s, %d, %s, %s" % [armed, _asked.size(), _pull.get_open(), _phase()])
 	_done()
 
 

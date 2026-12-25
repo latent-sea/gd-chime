@@ -16,21 +16,17 @@ const Spoken := preload("spoken.gd")
 ##
 ## gd-chime. MIT licensed; see the LICENCE file at the root of this folder.
 ##
-## THE WINDOW BELONGS TO THE HOST. An easel never writes the window's stretch
-## mode or base size, its clear colour or the input map: it owns exactly its
-## own subtree, and nothing outside it can notice it is there. So a game
-## hosts one beside its own scenes, in a side panel or over the whole
-## window, and two of them in one window have nothing to fight over.
+## THE WINDOW BELONGS TO THE HOST. An easel never writes the window's stretch mode or base size, its clear colour or
+## the input map: it owns exactly its own subtree, and nothing outside it can notice it is there. So a game hosts one
+## beside its own scenes, in a side panel or over the whole window, and two of them in one window have nothing to
+## fight over.
 ##
-## HOW IT SCALES. Its viewport renders at the real pixels of its rect, so
-## words stay crisp, and draws its canvas at the BASE SIZE - the project's
-## `display/window/size` - stretched to fit, the way the window's
-## canvas_items stretch with aspect expand does: the canvas is scaled by the
-## same factor each way, covers the whole rect, and grows past the base
-## along whichever side has the room. A layout in shares of the canvas is
-## therefore a layout in shares of the rect, and a size written once in the
-## theme is a size on every screen. A pointer reaches the easel under it, and
-## the container forwards it, so nothing about pressing changes.
+## HOW IT SCALES. Its viewport renders at the real pixels of its rect, so words stay crisp, and draws its canvas at
+## the BASE SIZE - the project's `display/window/size` - stretched to fit, the way the window's canvas_items stretch
+## with aspect expand does: the canvas is scaled by the same factor each way, covers the whole rect, and grows past
+## the base along whichever side has the room. A layout in shares of the canvas is therefore a layout in shares of the
+## rect, and a size written once in the theme is a size on every screen. A pointer reaches the easel under it, and the
+## container forwards it, so nothing about pressing changes.
 ##
 ## NEVER SMALLER THAN THE LOOK SAYS IS READABLE. A phone has a desk's pixels in a hand's width, so a canvas only
 ## fitted to it is drawn a fifth the size. The look names the least a base pixel may measure on the screen,
@@ -54,13 +50,11 @@ const Spoken := preload("spoken.gd")
 ## last is the floor's own to keep, so nothing outside an app notices it. The easel takes no focus itself, so a click
 ## on the canvas's bare ground leaves the focus where it was.
 ##
-## TURNING SWAPS THE BASE. A rect on its end drawn at a landscape base would
-## be fitted by the width, every word shrunk to a stamp; so the base turns
-## with the rect - the project's base, or its transpose - and a line of
-## words keeps the same share of the short side either way round. A frame
-## after a turn, everything on the canvas is asked what it needs again: the
-## turn re-arranges screens not shown as well as the one that is, and the
-## engine says nothing of a hidden thing's needs moving.
+## TURNING SWAPS THE BASE. A rect on its end drawn at a landscape base would be fitted by the width, every word shrunk
+## to a stamp; so the base turns with the rect - the project's base, or its transpose - and a line of words keeps the
+## same share of the short side either way round. A frame after a turn, everything on the canvas is asked what it
+## needs again: the turn re-arranges screens not shown as well as the one that is, and the engine says nothing of a
+## hidden thing's needs moving.
 ##
 ## THE APP STANDS IN THE SAFE RECT. Each time the canvas is fitted, how far
 ## in from each edge is safe is worked out (safe_area.gd) from what covers the
@@ -174,13 +168,19 @@ func _propagate_input_event(event: InputEvent) -> bool:
 	if event is InputEventMouse or event is InputEventScreenTouch or event is InputEventScreenDrag or event is InputEventGesture:
 		return true
 	var nowhere := get_viewport().gui_get_focus_owner() == null
-	return is_visible_in_tree() and (viewport.gui_get_focus_owner() != null or (nowhere and _held_last() == get_instance_id()))
+	return is_visible_in_tree() and (viewport.gui_get_focus_owner() != null or (nowhere and _held_last(get_window()) == get_instance_id()))
 
 
-## Of the apps shown in this window, the one whose canvas held its focus last; 0 where none has.
-func _held_last() -> int:
-	var shown: Array = _held.get(get_window().get_instance_id(), []).filter(func(id: int) -> bool: return is_instance_id_valid(id) and (instance_from_id(id) as Control).is_visible_in_tree())
+## Of the apps shown in a window, the one whose canvas held its focus last; 0 where none has.
+static func _held_last(window: Window) -> int:
+	var shown: Array = _held.get(window.get_instance_id(), []).filter(func(id: int) -> bool: return is_instance_id_valid(id) and (instance_from_id(id) as Control).is_visible_in_tree())
 	return 0 if shown.is_empty() else shown.back()
+
+
+## The control holding the focus in the app shown in `window` that held it last, for whoever tells a screen reader; null where none does (spoken.gd).
+static func focus_in(window: Window) -> Control:
+	var app := _held_last(window)
+	return instance_from_id(app).viewport.gui_get_focus_owner() if app != 0 else null
 
 
 ## A control of this app took the window's focus: this is the app that held it last, and its page follows it, one walked inside following its own part (by_keys.gd).

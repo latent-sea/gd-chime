@@ -98,6 +98,14 @@ var _raised: bool = false
 var _arrived: bool = false  # whether the reader has been moved at all yet: until then nothing sounds, not even the focus it opens on
 
 
+## A voice a screen reader is told nothing of: the engine lists each player as a part of the page, by a name it made up, and
+## one built while its app is hidden, let go, ends the reader's link to the game (spoken.gd).
+class Voice extends AudioStreamPlayer:
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_ACCESSIBILITY_UPDATE:
+			DisplayServer.accessibility_update_set_role(get_accessibility_element(), DisplayServer.ROLE_CONTAINER)
+
+
 func _init(chimes: Chimes, driver: Driver, prompts: Prompts, under: Node, bus: SoundBus) -> void:
 	super(chimes, [], Chimes.GLOBAL)
 	_driver = driver
@@ -111,7 +119,7 @@ func _init(chimes: Chimes, driver: Driver, prompts: Prompts, under: Node, bus: S
 	follow(&"glowing", _glowed)
 	# a voice for each sound that may overlap, built here so nothing is connected and nothing is found by name
 	for voice: int in VOICES:
-		var player := AudioStreamPlayer.new()
+		var player := Voice.new()
 		player.bus = bus.named
 		_voices.append(player)
 		add_child(player)

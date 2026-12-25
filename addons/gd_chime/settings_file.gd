@@ -39,8 +39,9 @@ extends "controller.gd"
 ## it was, and one that fails is said out loud, its .writing removed, and
 ## the run goes on - and A WRITE THAT FAILED IS TRIED AGAIN, once a second
 ## while it keeps failing (said out loud once, not each second), and once more
-## as the window is asked to close or the application is sent to the
-## background, so a change is not lost to a moment the disk refused it (code
+## as the window is asked to close, the application's own Quit is pressed
+## (quits), or the application is sent to the background, so a change is not
+## lost to a moment the disk refused it (code
 ## review 4, item 1). What is NOT guaranteed: whether the engine replaces the
 ## file in one step is the engine's, not ours; and nothing is forced to the
 ## disk before the rename, so after a power cut the file holds either write
@@ -69,10 +70,11 @@ func _init(chimes: Chimes, path: String) -> void:
 	super(chimes, [], Chimes.GLOBAL)
 	_path = path
 	set_process(false)
-	if not FileAccess.file_exists(path):
+	# a write cut short taken up first, as every read of a file kept whole (whole_file.gd)
+	if not WholeFile.there(path):
 		return
 	var read := JSON.new()
-	if read.parse(FileAccess.get_file_as_string(path)) == OK and read.data is Dictionary:
+	if read.parse(WholeFile.read_text(path)) == OK and read.data is Dictionary:
 		_held = read.data
 		return
 	var aside := path + ".unreadable"
@@ -126,6 +128,13 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
 		_due = true
 		write()
+
+
+## The application ended by a press of its own. The engine tells nobody of a quit but the window's, so everything
+## standing is told as the window's own close tells it, and what is kept is written, before the application ends.
+static func quits(tree: SceneTree) -> void:
+	tree.root.propagate_notification(NOTIFICATION_WM_CLOSE_REQUEST)
+	tree.quit()
 
 
 ## The file written now, what it held with every kept section over its own,

@@ -116,6 +116,13 @@ func _hold_then(ms: int, value: Variant) -> Variant:
 	return value
 
 
+## Work that runs until `let_go` is posted, then answers: running for as long as the test needs it to, however slow the
+## machine.
+func _held_until(let_go: Semaphore, value: Variant) -> Variant:
+	let_go.wait()
+	return value
+
+
 ## Work that holds a core, notes on its worker that it has finished, then answers.
 func _hold_then_noted(ms: int, value: Variant, key: Variant, finished: Finished) -> Variant:
 	_hold_then(ms, null)
@@ -313,24 +320,31 @@ func _stop_waits_a_running_job_out_and_delivers_nothing_after() -> void:
 ## room for two: what is submitted waits while one runs, and as each lands the
 ## next starts, one at a time, so every job lands (desktop-build, 23 Dec: a
 ## page waiting on its second job waited for ever at 16 frames a second).
+## The first two run until the test lets them go, so each is running for as long as it is looked at, and each look waits
+## on the pool's own state, never on frames or the clock (T-916: a 150 ms job, counted against four frames, had landed
+## on a busy machine).
 func _while_the_budget_says_over_one_job_runs_at_a_time_and_none_waits_for_ever() -> void:
 	var made := _made(2, 4, false)
 	var pool: Jobs = made["pool"]
 	var budget: FrameBudget = made["budget"]
 	var burner: Burner = made["burner"]
 	var catcher := Catcher.new()
-	pool.submit(_hold_then.bind(150, 1), catcher.take.bind(1))
+	var first := Semaphore.new()
+	var second := Semaphore.new()
+	pool.submit(_held_until.bind(first, 1), catcher.take.bind(1))
 	burner.ms = BURN_MS
 	await _until(func() -> bool: return budget.is_over())
 
-	pool.submit(_hold_then.bind(150, 2), catcher.take.bind(2))
+	pool.submit(_held_until.bind(second, 2), catcher.take.bind(2))
 	pool.submit(_hold_then.bind(20, 3), catcher.take.bind(3))
+	# frames for the pool to start what it would, the first held
 	await _frames(4)
 
-	_verdict.check(pool.get_waiting() == 2, "jobs submitted while over wait while one runs, though there is room: %d waiting" % pool.get_waiting())
-	await _until(func() -> bool: return catcher.order.size() >= 1)
-	await _frames(2)
+	_verdict.check(pool.get_running() == 1 and pool.get_waiting() == 2, "jobs submitted while over wait while one runs, though there is room: %d running, %d waiting" % [pool.get_running(), pool.get_waiting()])
+	first.post()
+	await _until(func() -> bool: return catcher.order.size() >= 1 and pool.get_running() == 1)
 	_verdict.check(catcher.order == [1] and budget.is_over() and pool.get_waiting() == 1, "the running job landed while still over, and with none running the next started, the last still waiting: %s, %d waiting" % [catcher.order, pool.get_waiting()])
+	second.post()
 	await _until(func() -> bool: return catcher.order.size() >= 3)
 	_verdict.check(catcher.order == [1, 2, 3] and budget.is_over(), "and one at a time every job landed, the budget still over: %s" % [catcher.order])
 	burner.ms = 0
