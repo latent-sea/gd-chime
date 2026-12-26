@@ -178,6 +178,14 @@ func about(words: Variant) -> RefCounted:
 	return self
 
 
+## What a drawing says, for a screen reader alone, which has nothing of what is
+## drawn: `lines`, handed the value drawn, gives its words a line at a time
+## (canvas.gd). They must be what the drawing shows, and no more.
+func tells(lines: Callable) -> RefCounted:
+	props["tells"] = lines
+	return self
+
+
 ## A pressable drawn current while this bound value holds, wherever its press
 ## goes: the flap of the file in front, which is a model's fact.
 func current_while(held: RefCounted) -> RefCounted:

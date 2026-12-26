@@ -109,6 +109,25 @@ static func words(on: Node) -> PackedStringArray:
 	return all
 
 
+## `on` told to the reader as these lines of words, one part each: `parts`, the ones it told before, are kept and said again, as
+## the engine's own lists keep theirs; those it has now.
+static func tell_lines(on: Control, parts: Array[RID], lines: Array) -> Array[RID]:
+	var told := parts.filter(DisplayServer.accessibility_has_element)
+	# one more for each line it has no part for
+	while told.size() < lines.size():
+		told.append(DisplayServer.accessibility_create_sub_element(on.get_accessibility_element(), DisplayServer.ROLE_STATIC_TEXT))
+	# and those over let go
+	while told.size() > lines.size():
+		DisplayServer.accessibility_free_element(told.pop_back())
+	# each line, its words the part's value, as the engine tells a label's
+	for at: int in lines.size():
+		DisplayServer.accessibility_update_set_role(told[at], DisplayServer.ROLE_STATIC_TEXT)
+		DisplayServer.accessibility_update_set_value(told[at], lines[at])
+		# MARK with the rest of the page as it is shown, or a line built while it was hidden is not known (frame_told)
+		DisplayServer.accessibility_update_set_description(told[at], on.accessibility_description)
+	return told
+
+
 ## `on`'s parts listed whole though some are hidden, told on each NOTIFICATION_ACCESSIBILITY_UPDATE of its own, so only while a
 ## reader runs: a part hidden or shown later tells it again.
 static func list_whole(on: Node) -> void:

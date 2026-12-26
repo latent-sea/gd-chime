@@ -11,7 +11,8 @@ extends SceneTree
 ## hidden ones between them passed over, and is given it once however often it
 ## is told; a part before a shown one, a hidden empty one or the first is left
 ## as it is; the canvas an app stands on, and a plan, do so as they are told
-## by the engine; what is put in is internal, so a walk of the pieces never meets it;
+## by the engine; a drawing says the lines it was given for the value it draws,
+## and one given none says nothing; what is put in is internal, so a walk of the pieces never meets it;
 ## and with no reader running a frame shown or hidden describes nothing.
 ##
 ## The engine's own fault this goes round is seen only from a reader's side: the
@@ -32,6 +33,7 @@ func _initialize() -> void:
 	await _verdict.states(_one_that_would_not_is_left_as_it_is)
 	await _verdict.states(_the_canvas_does_so_as_the_engine_tells_it)
 	await _verdict.states(_a_plan_does_so_too)
+	await _verdict.states(_a_drawing_says_the_words_it_was_given_for_what_it_draws_now)
 	await _verdict.states(_with_no_reader_a_frame_shown_describes_nothing)
 	quit(_verdict.deliver(get_script()))
 
@@ -96,6 +98,20 @@ func _a_plan_does_so_too() -> void:
 	planned._notification(Node.NOTIFICATION_ACCESSIBILITY_UPDATE)
 	await process_frame
 	_verdict.check(not pieces[1].visible and pieces[0].get_child_count(true) == 1 and pieces[0].get_child_count() == 0, "a drawing before a piece the plan leaves out is given one to hold")
+	host.free()
+	made.done()
+
+
+func _a_drawing_says_the_words_it_was_given_for_what_it_draws_now() -> void:
+	var host := Control.new()
+	root.add_child(host)
+	var made := Fixture.new(root)
+	var nothing := func(_on: Control, _now: Variant) -> void: pass
+	var says: Control = made.ui.build(made.ui.canvas(nothing, 3).tells(func(now: Variant) -> Array: return ["%d drawn" % now, "and a line more"]), host)
+	var silent: Control = made.ui.build(made.ui.canvas(nothing, 3), host)
+	await process_frame
+	await process_frame
+	_verdict.check(says.get_told() == ["3 drawn", "and a line more"] and silent.get_told() == [], "a drawing told what to say says it of the value it draws, and one told nothing says nothing: %s %s" % [says.get_told(), silent.get_told()])
 	host.free()
 	made.done()
 

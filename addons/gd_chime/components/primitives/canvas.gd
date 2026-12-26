@@ -21,10 +21,15 @@ const Bound := preload("bound.gd")
 ##
 ## IT TAKES NO PRESS: the pointer goes through a drawing to what it is drawn
 ## on, so an icon drawn on a pressable does not keep the press from it.
+##
+## A SCREEN READER HAS NOTHING OF A DRAWING: one that shows words says them,
+## a line at a time, by what its description tells (desc.gd, tells).
 
 var _paint: Callable
 var _content: Variant
 var _shown: Variant  # the value as last read, which a draw paints
+var _tells := Callable()  # what it shows, line by line, for a screen reader; none for a drawing without words
+var _told: Array[RID] = []  # each line as the reader was last told it
 
 
 func _init(chimes: Chimes, paint: Callable, content: Variant, in_region: StringName, style: StringName = &"") -> void:
@@ -46,6 +51,18 @@ func heard(_what: StringName) -> void:
 func refresh() -> void:
 	_shown = _content.read() if _content is Bound else _content
 	queue_redraw()
+	if _tells.is_valid():
+		queue_accessibility_update()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_ACCESSIBILITY_UPDATE and _tells.is_valid():
+		_told = Spoken.tell_lines(self, _told, get_told())
+
+
+## The lines it says to a screen reader now.
+func get_told() -> Array:
+	return _tells.call(_shown) if _tells.is_valid() else []
 
 
 func _get_minimum_size() -> Vector2:
@@ -58,5 +75,6 @@ func _draw() -> void:
 
 static func build(ui: RefCounted, desc: RefCounted, parent: Node) -> Control:
 	var made: Control = ui.primitive(&"canvas").new(ui.chimes, desc.props["paint"], desc.props["content"], ui.region(), desc.props["style"])
+	made._tells = desc.props.get("tells", Callable())
 	ui.attach(made, parent, desc.facts)
 	return made
