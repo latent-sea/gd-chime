@@ -11,7 +11,7 @@ const ByKeys := preload("by_keys.gd")
 ## and no action is on, so a list walking its own rows and an app's own
 ## Page down keep theirs, and a line being typed into its Home and End.
 ##
-## WHICH PAGE: of those showing a bar down in the layer that takes input -
+## WHICH PAGE: of those with more down than they show in the layer that takes input -
 ## never one behind a pop-up - the innermost holding the focus, or else the
 ## one with the most room. A planned piece (planned.gd) and an engine scroll
 ## (scroll.gd) are both pages; one squeezed to no height, showing nothing, is none.
@@ -31,6 +31,8 @@ const ByKeys := preload("by_keys.gd")
 ## left_still).
 
 const PLANNED := &"gd_chime_planned"
+## The look whose step a scroll's arrow goes by (scroll_indicator.gd), the engine's bar in it having none.
+const SCROLL_LOOK := &"ScrollIndicator"
 ## Each of the engine's actions for these keys, as how many rooms down it goes, an end being further than any page.
 const ROOMS: Dictionary[StringName, float] = {&"ui_page_up": -1.0, &"ui_page_down": 1.0, &"ui_home": -INF, &"ui_end": INF}
 ## The pad's stick that moves a page, how far it is over before it counts, and how many rooms a second it goes pushed right over.
@@ -50,7 +52,9 @@ static func scrolled(event: InputEvent, layer: Node) -> bool:
 	# each action, for the one this key is
 	for action: StringName in ROOMS:
 		if event.is_action(action, true):
-			return _moved(layer, signf(ROOMS[action]), func(page: Control, bar: ScrollBar) -> float: return ROOMS[action] * maxf(bar.page - _held_over(page) - maxf(bar.custom_step, 0.0), 1.0))
+			return _moved(layer, signf(ROOMS[action]), func(page: Control, bar: ScrollBar) -> float:
+				var step: float = page.get_theme_constant(&"step", SCROLL_LOOK) if page is ScrollContainer else maxf(bar.custom_step, 0.0)
+				return ROOMS[action] * maxf(bar.page - _held_over(page) - step, 1.0))
 	return false
 
 
@@ -91,6 +95,9 @@ static func _moved(layer: Node, way: float, far: Callable) -> bool:
 		var bar := _down_of(page)
 		var foot := bar.max_value - bar.page
 		if (bar.value > 0.5 if way < 0.0 else bar.value < foot - 0.5):
+			# a scroll shows the focus in it whole as it is placed, unless told it is moved by hand
+			if page.has_method(&"taken_by_hand"):
+				page.taken_by_hand()
 			bar.value = clampf(bar.value + far.call(page, bar), 0.0, foot)
 			_last = weakref(page)
 			_lit = weakref(on)
@@ -114,7 +121,13 @@ static func _pages_in(layer: Node) -> Array:
 
 
 static func _scrolls(part: Control) -> bool:
-	return (part is ScrollContainer or part.is_in_group(PLANNED)) and part.is_visible_in_tree() and _down_of(part).visible and _down_of(part).page > 0.0 and not ByKeys.is_left_still(part)
+	return (part is ScrollContainer or part.is_in_group(PLANNED)) and part.is_visible_in_tree() and _goes_down(part) and _down_of(part).page > 0.0 and not ByKeys.is_left_still(part)
+
+
+## Whether `page` holds more down than it shows: a planned piece's bar shows then; a scroll hides the engine's and draws its own mark.
+static func _goes_down(page: Control) -> bool:
+	var bar := _down_of(page)
+	return page.vertical_scroll_mode != ScrollContainer.SCROLL_MODE_DISABLED and bar.max_value > bar.page if page is ScrollContainer else bar.visible
 
 
 static func _down_of(page: Control) -> ScrollBar:

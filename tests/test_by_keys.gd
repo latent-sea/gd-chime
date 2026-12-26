@@ -22,7 +22,11 @@ extends SceneTree
 ## next on the screen and Page up comes back the same way, the focus on either's
 ## press starts there; and a pad's right stick moves them the same while it is
 ## held over, and stops as it is let go; and a page showing none of itself is no page to
-## either, nor stops the stick moving the others (page_keys.gd; T-952).
+## either, nor stops the stick moving the others (page_keys.gd; T-952). A scroll
+## down, which hides the engine's bar and draws its own mark, is a page to both;
+## one showing all it holds, or going across alone, is none; moved so with the
+## focus on a row in it, it stays where it was moved, until the focus walks on,
+## and at its end the next page is gone on to (T-954).
 
 const Fixture := preload("res://tests/fixture.gd")
 const Themes := preload("res://addons/gd_chime/theme.gd")
@@ -46,6 +50,8 @@ func _init() -> void:
 	await _verdict.states(_page_keys_move_a_page_by_what_it_shows_and_leave_a_line_and_a_page_left_still_alone)
 	await _verdict.states(_at_a_page_s_end_the_next_is_moved_by_keys_and_by_a_pad_s_stick)
 	await _verdict.states(_a_page_of_no_height_is_passed_over)
+	await _verdict.states(_a_scroll_down_is_a_page)
+	await _verdict.states(_a_scroll_with_the_focus_in_it_stays_where_it_is_moved)
 	quit(_verdict.deliver(get_script()))
 
 
@@ -297,4 +303,91 @@ func _a_page_of_no_height_is_passed_over() -> void:
 	_stick(0.0)
 	await process_frame
 	_verdict.check(open.value == 0.0 and shut.value == 0.0, "the stick held down at its end, then up, brings it back to its top: %s, %s" % [open.value, shut.value])
+	made.done()
+
+
+## A box of 200 holding forty lines, one holding three, and one going across alone past its room.
+func _a_scroll_down_is_a_page() -> void:
+	var made := Fixture.new(root, {})
+	var ui := made.ui
+	var lines := func(count: int) -> Desc: return ui.column(range(count).map(func(at: int) -> Desc: return ui.text("Line %d" % at)))
+	var plan := func(room: Vector2, _on: Control) -> Dictionary:
+		return {"rects": [Rect2(0, 0, 200, 100), Rect2(0, 100, 200, 50), Rect2(0, 150, 200, 200)], "types": [0, 0, 0], "size": room}
+	ui.start(ui.app(&"app", [ui.planned([ui.scroll(lines.call(3), null, &"down").named(&"short"), ui.scroll(ui.row(range(40).map(func(at: int) -> Desc: return ui.text("Tab %d" % at))), null, &"across").named(&"across"),
+		ui.scroll(lines.call(40), null, &"down").named(&"long")], plan, &"Planned").grow()]))
+	await process_frame
+	await process_frame
+	var bars: Array = [&"short", &"across", &"long"].map(func(named: StringName) -> ScrollBar: return (ui.node_named(named) as ScrollContainer).get_v_scroll_bar())
+	var long: ScrollBar = bars[2]
+	var foot := long.max_value - long.page
+	var seen: Array = []
+	# each key in turn, and where the long one then stands
+	for key: Key in [KEY_PAGEDOWN, KEY_PAGEUP, KEY_END, KEY_HOME]:
+		root.push_input(_key(key))
+		await process_frame
+		seen.append(long.value)
+	_verdict.check(foot > 200.0 and seen[0] == 160.0 and seen[1] == 0.0 and seen[2] == foot and seen[3] == 0.0, "Page down, its room of 200 less the look's step of 40, then up, End and Home move a scroll down of %s: %s" % [long.max_value, seen])
+	_stick(1.0)
+	var limit := Time.get_ticks_msec() + 5000
+	# held over until it has moved
+	while long.value == 0.0 and Time.get_ticks_msec() < limit:
+		await process_frame
+	_stick(0.0)
+	await process_frame
+	_verdict.check(long.value > 0.0 and bars[0].value == 0.0 and bars[1].value == 0.0, "the right stick moves it, and never one showing all it holds or going across alone: %s" % [bars.map(func(bar: ScrollBar) -> float: return bar.value)])
+	made.done()
+
+
+## A box of 200 holding forty presses, the focus on one, and after it a planned list of 500 in 100.
+func _a_scroll_with_the_focus_in_it_stays_where_it_is_moved() -> void:
+	var made := Fixture.new(root, {&"goes": "Go"})
+	made.answer([&"goes"])
+	var ui := made.ui
+	var rows: Array = range(40).map(func(at: int) -> Desc: return ui.pressable(&"goes", {"at": at}, [ui.text("Row %d" % at)]))
+	var after := func(room: Vector2, _on: Control) -> Dictionary:
+		return {"rects": [Rect2(0, 0, room.x, 500)], "types": [0], "size": Vector2(room.x, 500)}
+	var plan := func(room: Vector2, _on: Control) -> Dictionary:
+		return {"rects": [Rect2(0, 0, 200, 200), Rect2(0, 200, 200, 100)], "types": [0, 0], "size": room}
+	ui.start(ui.app(&"app", [ui.planned([ui.scroll(ui.column(rows), null, &"down").named(&"long"), ui.planned([ui.surface(Themes.SURFACE)], after, &"Planned").named(&"after")], plan, &"Planned").grow()]))
+	await process_frame
+	await process_frame
+	var scroll: ScrollContainer = ui.node_named(&"long")
+	var long := scroll.get_v_scroll_bar()
+	var next: ScrollBar = ui.node_named(&"after").bars()[0]
+	var foot := long.max_value - long.page
+	if root.gui_get_focus_owner() != null:
+		root.gui_get_focus_owner().release_focus()
+	root.push_input(_key(KEY_TAB))
+	await process_frame
+	var lit := root.gui_get_focus_owner()
+	var seen: Array = []
+	# each key pressed and let go in one frame, and where the two stand once the page has settled
+	for key: Key in [KEY_PAGEDOWN, KEY_PAGEDOWN, KEY_END, KEY_END, KEY_HOME, KEY_HOME]:
+		root.push_input(_key(key))
+		var let_go := _key(key)
+		let_go.pressed = false
+		root.push_input(let_go)
+		# a few frames to settle in
+		for frame: int in 5:
+			await process_frame
+		seen.append([long.value, next.value])
+	_verdict.check(lit != null and scroll.is_ancestor_of(lit) and foot > 400.0 and seen == [[160.0, 0.0], [320.0, 0.0], [foot, 0.0], [foot, 400.0], [foot, 0.0], [0.0, 0.0]],
+		"with the focus on a row, Page down, End and Home leave it where they moved it, then go on to the next page and back: %s of %s" % [seen, foot])
+	_stick(1.0)
+	var limit := Time.get_ticks_msec() + 5000
+	# held over until it is well past the row with the focus
+	while long.value < 300.0 and Time.get_ticks_msec() < limit:
+		await process_frame
+	_stick(0.0)
+	await process_frame
+	var left := long.value
+	# a few frames to settle in
+	for frame: int in 5:
+		await process_frame
+	_verdict.check(left >= 300.0 and long.value == left, "the stick moves it past the row with the focus, and let go it stays: %s, then %s" % [left, long.value])
+	root.push_input(_key(KEY_TAB))
+	# a few frames to settle in
+	for frame: int in 5:
+		await process_frame
+	_verdict.check(scroll.get_global_rect().grow(0.5).encloses(root.gui_get_focus_owner().get_global_rect()), "the focus walked on, its row is back in sight: %s" % [root.gui_get_focus_owner().get_global_rect()])
 	made.done()

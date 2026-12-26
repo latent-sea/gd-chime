@@ -93,7 +93,7 @@ func _init(ui: RefCounted, reveal: Variant, along: StringName, nudged: Variant, 
 		vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 		horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED if along == DOWN else ScrollContainer.SCROLL_MODE_AUTO
 		theme_type_variation = style
-		_indicator = ScrollIndicator.new(ui.motion, get_v_scroll_bar(), self, &"panel", _mark_taken)
+		_indicator = ScrollIndicator.new(ui.motion, get_v_scroll_bar(), self, &"panel", taken_by_hand)
 		add_child(_indicator, false, Node.INTERNAL_MODE_BACK)
 	_finger = ScrollFinger.new(self, ui.motion, null if along == ACROSS else get_v_scroll_bar(), null if along == DOWN else get_h_scroll_bar())
 	set_process(false)
@@ -103,7 +103,7 @@ func _init(ui: RefCounted, reveal: Variant, along: StringName, nudged: Variant, 
 	if reveal != null:
 		ui.chimes.follow(self, &"reveal", _reveal_moved)
 	if nudged != null:
-		_nudge = ScrollNudge.new(self, nudged, _mark_taken)
+		_nudge = ScrollNudge.new(self, nudged, taken_by_hand)
 		ui.chimes.follow(self, &"nudged", _nudge.moved)
 
 
@@ -190,8 +190,8 @@ func finger_ended(velocity: Vector2, _cancelled: bool) -> void:
 	_finger.ended(velocity)
 
 
-## Its mark taken hold of (scroll_indicator.gd): scrolled by hand, a glide on its way stopped.
-func _mark_taken() -> void:
+## Its mark taken hold of (scroll_indicator.gd), or moved by the page keys or a pad's stick (page_keys.gd): scrolled by hand, a glide on its way stopped.
+func taken_by_hand() -> void:
 	_kept.given_up()
 	_by_hand = true
 	_finger.stop()
@@ -200,7 +200,7 @@ func _mark_taken() -> void:
 ## The pad or the keys used anywhere - which the engine hands to the focus
 ## alone, never to what holds it - and the focus is followed into view again.
 func _input(event: InputEvent) -> void:
-	if event is InputEventKey or event is InputEventAction or event is InputEventJoypadButton or event is InputEventJoypadMotion:
+	if event is InputEventKey and event.is_pressed() or event is InputEventAction or event is InputEventJoypadButton or event is InputEventJoypadMotion:
 		_by_hand = false
 
 
