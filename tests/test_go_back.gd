@@ -3,7 +3,8 @@ extends SceneTree
 ## What must be true of Back (go_back.gd): the system's go-back goes back a
 ## screen, and at the app's root runs the app's at_root and nothing else, once a frame;
 ## with two apps in one window only the one whose easel held the focus last
-## answers it; the cancel key lowers the pop-up on top once, never that and
+## answers it, and an app with nothing to press, where no app shown has held
+## the focus, answers it alone; the cancel key lowers the pop-up on top once, never that and
 ## a screen too, and goes back a screen with none up, and a pad's B is that key; and a pop-up a model
 ## presents (describe_places.gd) is taken down by its model's own way out
 ## from every road Back comes by - the system's go-back, its shade, the
@@ -83,6 +84,18 @@ class Backing extends ChimeApp:
 		return ui.app(&"app", [home, ui.screen(&"away", [ui.button(GOES_HOME, {goes_to = &"home"}).named(&"to_home")])])
 
 
+## An app with nothing to press: one screen of words, as a wait is; counting what its at_root was asked.
+class Bare extends ChimeApp:
+	var at_roots: int = 0
+
+	func _init() -> void:
+		super()
+		at_root = func() -> void: at_roots += 1
+
+	func describe() -> Desc:
+		return ui.app(&"bare", [ui.screen(&"waiting", [ui.text("Reaching the server")])])
+
+
 ## A node of the host's beside the app, counting the cancel keys that reach it untaken.
 class Host extends Node:
 	var cancels: int = 0
@@ -102,6 +115,7 @@ func _init() -> void:
 	await process_frame
 	await _verdict.states(_the_system_go_back_goes_back_a_screen_and_at_the_root_runs_at_root_alone)
 	await _verdict.states(_only_the_app_whose_easel_held_the_focus_last_answers_the_system_go_back)
+	await _verdict.states(_an_app_with_nothing_to_press_answers_the_system_go_back_where_no_app_has_held_the_focus)
 	await _verdict.states(_the_cancel_key_lowers_the_pop_up_on_top_once_else_goes_back_a_screen)
 	await _verdict.states(_a_pad_s_b_is_the_cancel_key)
 	await _verdict.states(_back_over_a_pop_up_a_model_presents_is_its_way_out_by_every_road)
@@ -186,6 +200,25 @@ func _only_the_app_whose_easel_held_the_focus_last_answers_the_system_go_back() 
 	await _system_go_back()
 	_verdict.check(left.at_roots == 1 and right.at_roots == 0, "with nothing in the window holding the focus, the app that held it last answers, and only it: %d %d" % [left.at_roots, right.at_roots])
 	left.free()
+	right.free()
+
+
+func _an_app_with_nothing_to_press_answers_the_system_go_back_where_no_app_has_held_the_focus() -> void:
+	var bare := Bare.new()
+	bare.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bare.reads_dpi = func() -> int: return 72
+	root.add_child(bare)
+	await _settled()
+	_verdict.check(root.gui_get_focus_owner() == null and bare.viewport.gui_get_focus_owner() == null, "nothing in the window holds the focus: nothing in the bare app takes it")
+	await _system_go_back()
+	_verdict.check(bare.at_roots == 1, "alone with nothing to press, it runs its at_root on the system's go-back, never deaf to it: %d" % bare.at_roots)
+	bare.anchor_right = 0.5
+	var right := await _standing(0.5, 1.0)
+	(right.ui.node_named(&"to_away") as Control).grab_focus()
+	right.viewport.gui_release_focus()
+	await _system_go_back()
+	_verdict.check(bare.at_roots == 1 and right.at_roots == 1, "beside an app that has held the focus, that app answers and the bare one is asked nothing: %d %d" % [bare.at_roots, right.at_roots])
+	bare.free()
 	right.free()
 
 

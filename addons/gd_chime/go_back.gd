@@ -25,8 +25,10 @@ const Commands := preload("commands.gd")
 ## ONE APP ANSWERS. The engine tells every node in the window of a go-back,
 ## so two apps in one window would both go back: it is answered only while
 ## a key would go on to this app's canvas - a control of it holds the
-## window's focus, or held it last and nothing holds it now (easel.gd). The
-## cancel key reaches this by that same road. It is heard after the
+## window's focus, or held it last and nothing holds it now (easel.gd). Where
+## nothing holds it and no app shown has ever held it - a screen with
+## nothing to press, a wait, shown alone - the app shown answers, so it is
+## never deaf to the go-back. The cancel key reaches this by that same road. It is heard after the
 ## shortcuts (shortcuts.gd), which stand after this beside the app: where a
 ## place on the top path declares an action on the key - a pop-up's close -
 ## that press is made and this hears nothing.
@@ -57,9 +59,14 @@ func _init(app: Control, moves: Driver, door: Commands) -> void:
 
 
 ## The system's go-back, told to every node in the window: Back, where the
-## app is shown and a key would go on to its canvas, as the easel routes one.
+## app is shown and a key would go on to its canvas, as the easel routes one,
+## or where no app shown has ever held the focus.
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_GO_BACK_REQUEST and _app.is_visible_in_tree() and _app._propagate_input_event(InputEventKey.new()):
+	if what != NOTIFICATION_WM_GO_BACK_REQUEST or not _app.is_visible_in_tree():
+		return
+	# nothing in the window holds the focus, and no app shown in it ever has: nothing on any screen to press
+	var unclaimed: bool = _app.get_viewport().gui_get_focus_owner() == null and _app._held_last(_app.get_window()) == 0
+	if _app._propagate_input_event(InputEventKey.new()) or unclaimed:
 		_go_back()
 
 

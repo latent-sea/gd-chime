@@ -26,7 +26,9 @@ const Spoken := preload("spoken.gd")
 ## container can refuse; that is said out loud, once for each piece, naming
 ## it, since what it draws past the rect is cut off at the window's edge -
 ## while it is shown: an app hidden while its host shows something else, in
-## whatever the window has become meanwhile, draws nothing past anything.
+## whatever the window has become meanwhile, draws nothing past anything -
+## and while the room is no smaller than the look's floor (below_floor): in a
+## room smaller than any screen was drawn for it is cut, and nothing is said.
 ##
 ## IT SAYS WHAT IT DRAWS as a face does (get_drawn), so whatever judges words
 ## against the ground they stand on (faint_words.gd) reads the canvas's
@@ -86,7 +88,18 @@ func _notification(what: int) -> void:
 				continue
 			Shift.fit(self, piece as Control, safe)
 			var least := (piece as Control).get_combined_minimum_size()
-			# shown, needing more than the safe rect either way, and not said before
-			if piece.is_visible_in_tree() and (least.x > safe.size.x or least.y > safe.size.y) and not _said.has(piece.get_instance_id()):
+			# shown, needing more than the safe rect either way, not said before, and the room no less than the look's floor
+			if piece.is_visible_in_tree() and (least.x > safe.size.x or least.y > safe.size.y) and not _said.has(piece.get_instance_id()) and not below_floor():
 				_said[piece.get_instance_id()] = true
 				push_error("%s needs %s, more than the safe room of %s, and is drawn past its edge: something inside it asks for more room than the window has" % [piece.get_path(), least, safe.size])
+
+
+## Whether the safe rect is smaller, either way, than the least room the look says its screens are drawn for (Shape's
+## floor_wide_um and floor_high_um, in thousandths of a millimetre, against um_per_pixel): none where the look names no
+## floor or draws in no real millimetres. There a piece needing more than the room is cut at the edge as ever, but
+## nothing is said: the room is smaller than any screen was drawn for, as a phone's split screen at a large size can be.
+func below_floor() -> bool:
+	var floor := Vector2(get_theme_constant(&"floor_wide_um", &"Shape"), get_theme_constant(&"floor_high_um", &"Shape"))
+	var um := float(get_theme_constant(&"um_per_pixel", &"Shape"))
+	var room := get_safe().size * um
+	return um > 0.0 and floor.x > 0.0 and (room.x < floor.x or room.y < floor.y)
