@@ -21,7 +21,8 @@ extends SceneTree
 ## a page asked to be left still stays; a page at its end, Page down moves the
 ## next on the screen and Page up comes back the same way, the focus on either's
 ## press starts there; and a pad's right stick moves them the same while it is
-## held over, and stops as it is let go (page_keys.gd).
+## held over, and stops as it is let go; and a page showing none of itself is no page to
+## either, nor stops the stick moving the others (page_keys.gd; T-952).
 
 const Fixture := preload("res://tests/fixture.gd")
 const Themes := preload("res://addons/gd_chime/theme.gd")
@@ -44,6 +45,7 @@ func _init() -> void:
 	await _verdict.states(_a_press_setting_a_local_is_called_its_words_or_for_a_mark_what_it_is_about)
 	await _verdict.states(_page_keys_move_a_page_by_what_it_shows_and_leave_a_line_and_a_page_left_still_alone)
 	await _verdict.states(_at_a_page_s_end_the_next_is_moved_by_keys_and_by_a_pad_s_stick)
+	await _verdict.states(_a_page_of_no_height_is_passed_over)
 	quit(_verdict.deliver(get_script()))
 
 
@@ -260,4 +262,39 @@ func _at_a_page_s_end_the_next_is_moved_by_keys_and_by_a_pad_s_stick() -> void:
 	var left: Array = stand.call()
 	await create_timer(0.3).timeout
 	_verdict.check(left[2] < 100.0 and stand.call() == left, "pushed up it goes back, and let go it stops: %s, then %s" % [left, stand.call()])
+	made.done()
+
+
+## A list of 500 in a box of 200, and after it one of 500, wider than its box too, in a box no taller than its bar across,
+## which leaves what it shows no height.
+func _a_page_of_no_height_is_passed_over() -> void:
+	var made := Fixture.new(root, {})
+	var ui := made.ui
+	var list := func(wide: float, named: StringName) -> Desc:
+		return ui.planned([ui.surface(Themes.SURFACE)], func(_room: Vector2, _on: Control) -> Dictionary:
+			return {"rects": [Rect2(0, 0, wide, 500)], "types": [0], "size": Vector2(wide, 500)}, &"Planned").named(named)
+	var plan := func(room: Vector2, _on: Control) -> Dictionary:
+		return {"rects": [Rect2(0, 0, 200, 200), Rect2(0, 200, 200, 10)], "types": [0, 0], "size": room}
+	ui.start(ui.app(&"app", [ui.planned([list.call(100.0, &"open"), list.call(600.0, &"shut")], plan, &"Planned").named(&"page").grow()]))
+	await process_frame
+	await process_frame
+	var open: ScrollBar = ui.node_named(&"open").bars()[0]
+	var shut: ScrollBar = ui.node_named(&"shut").bars()[0]
+	_verdict.check(shut.page == 0.0 and shut.max_value == 500.0 and shut.visible, "one list shows none of its 500: %s of %s, its bar shown %s" % [shut.page, shut.max_value, shut.visible])
+	# to the open one's end, and once more past it
+	for press: int in 2:
+		root.push_input(_key(KEY_END))
+		await process_frame
+	_verdict.check(open.value == 300.0 and shut.value == 0.0, "End moves the list with a height, and never the one with none: %s, %s" % [open.value, shut.value])
+	shut.value = 0.0
+	_stick(1.0)
+	await create_timer(0.3).timeout
+	_stick(-1.0)
+	var limit := Time.get_ticks_msec() + 5000
+	# held up until the open one is back at its top
+	while open.value > 0.0 and Time.get_ticks_msec() < limit:
+		await process_frame
+	_stick(0.0)
+	await process_frame
+	_verdict.check(open.value == 0.0 and shut.value == 0.0, "the stick held down at its end, then up, brings it back to its top: %s, %s" % [open.value, shut.value])
 	made.done()

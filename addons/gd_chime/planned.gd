@@ -218,7 +218,7 @@ func _notification(what: int) -> void:
 		for words: Label in labels_in(held[at]) if _laid.has("aligns") and not held[at].is_in_group(PLANNED) else []:
 			words.horizontal_alignment = _laid["aligns"][at]
 	_placing = false
-	queue_redraw()
+	queue_accessibility_update(); queue_redraw()  # a piece hidden now may cut a reader's list short (Spoken.list_whole)
 
 
 func _draw() -> void:

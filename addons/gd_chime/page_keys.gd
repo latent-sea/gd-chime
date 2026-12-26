@@ -14,7 +14,7 @@ const ByKeys := preload("by_keys.gd")
 ## WHICH PAGE: of those showing a bar down in the layer that takes input -
 ## never one behind a pop-up - the innermost holding the focus, or else the
 ## one with the most room. A planned piece (planned.gd) and an engine scroll
-## (scroll.gd) are both pages.
+## (scroll.gd) are both pages; one squeezed to no height, showing nothing, is none.
 ##
 ## AT A PAGE'S END THE NEXT IS MOVED, so every list on the screen is reached:
 ## the pages in the tree's order, round from that first one. Down goes on from
@@ -114,7 +114,7 @@ static func _pages_in(layer: Node) -> Array:
 
 
 static func _scrolls(part: Control) -> bool:
-	return (part is ScrollContainer or part.is_in_group(PLANNED)) and part.is_visible_in_tree() and _down_of(part).visible and not ByKeys.is_left_still(part)
+	return (part is ScrollContainer or part.is_in_group(PLANNED)) and part.is_visible_in_tree() and _down_of(part).visible and _down_of(part).page > 0.0 and not ByKeys.is_left_still(part)
 
 
 static func _down_of(page: Control) -> ScrollBar:

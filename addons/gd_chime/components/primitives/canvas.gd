@@ -1,6 +1,7 @@
 extends "../../presentation.gd"
 
 const Bound := preload("bound.gd")
+const Said := preload("../../said.gd")
 
 ## Custom drawing: a function handed this control to draw on, called again
 ## whenever the bound value it reads has changed.
@@ -23,12 +24,15 @@ const Bound := preload("bound.gd")
 ## on, so an icon drawn on a pressable does not keep the press from it.
 ##
 ## A SCREEN READER HAS NOTHING OF A DRAWING: one that shows words says them,
-## a line at a time, by what its description tells (desc.gd, tells).
+## a line at a time, by what its description tells (desc.gd, tells), and may
+## say one thing aloud as it comes to be shown, once for each thing it says.
 
 var _paint: Callable
 var _content: Variant
 var _shown: Variant  # the value as last read, which a draw paints
 var _tells := Callable()  # what it shows, line by line, for a screen reader; none for a drawing without words
+var _says := Callable()  # the words said aloud as it is shown, handed the value; none for most
+var _said := ""  # those said last
 var _told: Array[RID] = []  # each line as the reader was last told it
 
 
@@ -53,11 +57,22 @@ func refresh() -> void:
 	queue_redraw()
 	if _tells.is_valid():
 		queue_accessibility_update()
+	_say()
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_ACCESSIBILITY_UPDATE and _tells.is_valid():
 		_told = Spoken.tell_lines(self, _told, get_told())
+	if what == NOTIFICATION_VISIBILITY_CHANGED:
+		_say()
+
+
+## Its words said where it is seen and they are not those it said last.
+func _say() -> void:
+	var words: String = _says.call(_shown) if _says.is_valid() and is_visible_in_tree() else ""
+	if words != "" and words != _said:
+		_said = words
+		Said.say(self, words)
 
 
 ## The lines it says to a screen reader now.
@@ -76,5 +91,6 @@ func _draw() -> void:
 static func build(ui: RefCounted, desc: RefCounted, parent: Node) -> Control:
 	var made: Control = ui.primitive(&"canvas").new(ui.chimes, desc.props["paint"], desc.props["content"], ui.region(), desc.props["style"])
 	made._tells = desc.props.get("tells", Callable())
+	made._says = desc.props.get("says", Callable())
 	ui.attach(made, parent, desc.facts)
 	return made

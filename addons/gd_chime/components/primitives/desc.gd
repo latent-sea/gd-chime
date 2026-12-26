@@ -180,9 +180,10 @@ func about(words: Variant) -> RefCounted:
 
 ## What a drawing says, for a screen reader alone, which has nothing of what is
 ## drawn: `lines`, handed the value drawn, gives its words a line at a time
-## (canvas.gd). They must be what the drawing shows, and no more.
-func tells(lines: Callable) -> RefCounted:
+## (canvas.gd), and `says` the words said aloud as it comes to be shown with others (said.gd). Only what the page shows.
+func tells(lines: Callable, says := Callable()) -> RefCounted:
 	props["tells"] = lines
+	props["says"] = says
 	return self
 
 
