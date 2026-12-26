@@ -12,6 +12,7 @@ const Nearness := preload("nearness.gd")
 const ScrollIndicator := preload("scroll_indicator.gd")
 const ScrollNudge := preload("scroll_nudge.gd")
 const ShownWhole := preload("shown_whole.gd")
+const Spoken := preload("../../spoken.gd")
 
 ## A window onto one piece taller or wider than the room: the engine's own
 ## scrolling, by wheel and drag; and, given a bound value naming a
@@ -25,8 +26,7 @@ const ShownWhole := preload("shown_whole.gd")
 ## whole window across and along, so tiles wrap at the window's width and
 ## rows run its width; only what is taller than the window scrolls.
 ##
-## A CARRY NEAR AN EDGE DRAGS IT that way (scroll_edge.gd): while a drag is
-## on, and only then, it looks at where the pointer is each frame.
+## A CARRY NEAR AN EDGE DRAGS IT that way (scroll_edge.gd): while a drag is on, and only then, it looks at where the pointer is each frame.
 ##
 ## WHERE IT STANDS IS KEPT WITH THE VIEW, put back on coming back (scroll_kept.gd).
 ##
@@ -43,8 +43,7 @@ const ShownWhole := preload("shown_whole.gd")
 ## WHAT LOADS AS THE READER NEARS IT is told each time this places what it
 ## holds - as it scrolls - and works out whether it is near (nearness.gd).
 ##
-## ACROSS ALONE IT IS A STRIP (strip.gd): it rests on whole things only, a
-## whole thing at a time, and covers an end with more beyond it.
+## ACROSS ALONE IT IS A STRIP (strip.gd): it rests on whole things only, a whole thing at a time, and covers an end with more beyond it.
 ##
 ## A PRESS MOVES IT where it is given a nudge to follow (scroll_nudge.gd). A FINGER PANS IT (scroll_finger.gd): a gesture along the way it runs
 ## that it can move for is its own (touch.gd), followed to the pixel and let
@@ -206,6 +205,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _notification(what: int) -> void:
+	Spoken.frame_told(self, what)  # a reader told what it holds, in sight or not
 	if what == NOTIFICATION_SORT_CHILDREN:
 		# where the engine placed the content, before a strip rests or an offset is put back
 		var offset := _kept.get_offset()

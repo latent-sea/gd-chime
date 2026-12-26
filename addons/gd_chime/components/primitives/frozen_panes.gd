@@ -5,6 +5,7 @@ const Touch := preload("../../touch.gd")
 const Language := preload("../../language.gd")
 const ColumnLeasts := preload("column_leasts.gd")
 const FrozenOffsets := preload("frozen_offsets.gd")
+const Spoken := preload("../../spoken.gd")
 
 ## A table wider or taller than its room, in four panes: a CORNER that
 ## never moves; the HEADS, the heading row, held at the top; the LABELS, the
@@ -42,8 +43,7 @@ const FrozenOffsets := preload("frozen_offsets.gd")
 ## room. Drawn whole down, the body is as tall as its rows and scrolls
 ## across alone, and its least is all of them: for a page drawn whole.
 
-## A pane holding one part, which the table lays: a part inside asking for
-## other room, or the pane resized, has the table lay everything again.
+## A pane holding one part, which the table lays: a part inside asking for other room, or the pane resized, has it lay everything again.
 class Pane extends Container:
 	## The least it asks for: the columns' width and the rows' height in the body, nothing elsewhere.
 	var least := Vector2.ZERO
@@ -58,8 +58,8 @@ class Pane extends Container:
 		return least
 
 	func _notification(what: int) -> void:
-		if what == NOTIFICATION_SORT_CHILDREN:
-			_moved.call()
+		Spoken.frame_told(self, what)  # a reader told what it holds, in sight or not
+		if what == NOTIFICATION_SORT_CHILDREN: _moved.call()
 
 var _chimes: RefCounted
 var _columns: Bound  # reads the columns shown, in rank order

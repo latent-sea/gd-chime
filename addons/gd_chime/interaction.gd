@@ -3,6 +3,7 @@ extends Container
 const Touch := preload("touch.gd")
 const SlowPresses := preload("slow_presses.gd")
 const ByKeys := preload("by_keys.gd")
+const Spoken := preload("spoken.gd")
 
 ## What a person does to a control - with a mouse, a key or a pad: each arrives
 ## at one method named for what happened.
@@ -96,9 +97,8 @@ const ByKeys := preload("by_keys.gd")
 ## kept alive by having been pressed.
 ##
 ## Deliberately absent, each a pure addition: the right button, double clicks,
-## a repeat that pauses while the pointer is off the control or speeds up the
-## longer it is held, and a text field's focus, which must show even after a
-## click.
+## a repeat that pauses while the pointer is off the control or speeds up the longer
+## it is held, and a text field's focus, which must show even after a click.
 
 ## The moments a person's hand makes, each hung in the global region by
 ## whatever listens for them (sounds.gd). A bell carries nothing: whoever
@@ -129,7 +129,7 @@ func _notification(what: int) -> void:
 			_let_go()
 			_follow_focus()
 		NOTIFICATION_EXIT_TREE: _let_go()
-		NOTIFICATION_VISIBILITY_CHANGED when not visible or is_visible_in_tree(): queue_accessibility_update()  # a reader told of it (spoken.gd)
+		NOTIFICATION_VISIBILITY_CHANGED, NOTIFICATION_ACCESSIBILITY_UPDATE: Spoken.frame_told(self, what)  # a reader told of it, shown or hidden
 		NOTIFICATION_INTERNAL_PROCESS: _count_down()
 
 

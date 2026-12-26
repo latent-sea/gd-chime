@@ -2,7 +2,6 @@ extends "presentation.gd"
 
 const Token := preload("token.gd")
 const Going := preload("components/primitives/going.gd")
-const Spoken := preload("spoken.gd")
 
 ## A place: a node that competes with its siblings for the screen - a
 ## screen, a tab, a pop-up - a state of the statechart the driver runs, and
@@ -175,7 +174,6 @@ func _get_minimum_size() -> Vector2:
 ## arriving by a scale of its own (transition.gd) is part way in - and a
 ## shift riding on one told (shift.gd).
 func _notification(what: int) -> void:
-	Spoken.frame_told(self, what)  # a reader told this is hidden, or shown with all it holds
 	if what == NOTIFICATION_SORT_CHILDREN:
 		# every piece held, but one on its way out, fitted to the whole of this and left at its scale
 		for child: Node in get_children():

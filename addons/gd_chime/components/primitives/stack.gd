@@ -2,6 +2,7 @@ extends Container
 
 const Going := preload("going.gd")
 const Shift := preload("shift.gd")
+const Spoken := preload("../../spoken.gd")
 
 ## Pieces over one another, each across the whole of this, the last on top.
 ##
@@ -27,9 +28,7 @@ func _notification(what: int) -> void:
 		for child: Node in get_children():
 			if child is Control and not Going.is_going(child):
 				Shift.fit(self, child, Rect2(Vector2.ZERO, size))
-	# a reader told it is hidden, or shown (spoken.gd)
-	elif what == NOTIFICATION_VISIBILITY_CHANGED and (not visible or is_visible_in_tree()):
-		queue_accessibility_update()
+	Spoken.frame_told(self, what)  # a reader told it is hidden, or shown with all it holds
 
 
 func _get_minimum_size() -> Vector2:

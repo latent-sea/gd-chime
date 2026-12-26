@@ -7,6 +7,7 @@ const WholeBorder := preload("../../whole_border.gd")
 const Inset := preload("inset.gd")
 const Styled := preload("styled.gd")
 const Bound := preload("bound.gd")
+const Spoken := preload("../../spoken.gd")
 
 ## A ground: a stylebox drawn under whatever it holds, by a Theme name.
 ##
@@ -80,9 +81,7 @@ func _notification(what: int) -> void:
 		_read_look()
 	if what == NOTIFICATION_PREDELETE and _chimes != null:
 		_chimes.stop_all(self)
-	# a reader told it is hidden, or shown (spoken.gd)
-	if what == NOTIFICATION_VISIBILITY_CHANGED and (not visible or is_visible_in_tree()):
-		queue_accessibility_update()
+	Spoken.frame_told(self, what)  # a reader told it is hidden, or shown with all it holds
 	# the engine turns processing on as a script defining _process is ready: a ground that never moves turns it off again
 	if what == NOTIFICATION_READY:
 		set_process(_moves)

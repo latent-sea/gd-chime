@@ -42,10 +42,15 @@ extends RefCounted
 ##
 ## WHAT IS BUILT WHILE IT IS HIDDEN IS NOT KNOWN TO A READER ONCE IT IS SHOWN, on
 ## Linux, and letting it go then ends the link as well: only what changes as an
-## app's frame (easel.gd) or a page (place.gd) is shown is looked at, and what
-## stands in it need not (AccessKit's issue 657). So as one is shown each control in it is given a
+## app's frame (easel.gd), a page or a piece of one is shown is looked at, and what
+## stands in it need not (AccessKit's issue 657): a phone turned shows pieces its other shape hid, and
+## leaving that page ended the game (T-917). So as one is shown each control in it is given a
 ## description of nothing to say, MARK, taken away again once it has been told
 ## (frame_told).
+##
+## WHAT IS SCROLLED OUT OF SIGHT IS LISTED TOO, as every row of a list is on any page. Told that a part cuts off what stands
+## outside it, which the engine says of each that does, AccessKit leaves out of the list whatever is out of sight; and scrolled
+## into sight it was unknown, as above, so that leaving a page scrolled down ended the game (T-917). So no part here says it.
 ##
 ## It must never say more than the screen does: a name is no place for a
 ## result the reader has not been shown.
@@ -57,6 +62,7 @@ const MARKS := 4
 const MARKED := &"gd_chime_reader_marked"
 
 static var _marks := 0  # how many times a frame has been marked
+static var _marked_last: Array = [-1, 0]  # the frame number one was last marked in, and which: what stands in it is marked with it
 
 
 ## `on` told to the reader as a button of this name; `chosen` null for one that is never the one chosen.
@@ -126,15 +132,20 @@ static func _holds_one(id: int) -> void:
 		part.add_child(Node.new(), false, Node.INTERNAL_MODE_BACK)
 
 
-## An app's frame or a page, as each of its notifications comes: a reader told it is hidden, or shown with all it holds. Nothing without one.
+## An app's frame, a page or a piece holding others, as each of its notifications comes: a reader told it is hidden, or shown
+## with all it holds. Nothing without one. Everything in what is shown hears that it is, after it, and is marked with it already.
 static func frame_told(frame: Control, what: int) -> void:
+	if what == Node.NOTIFICATION_ACCESSIBILITY_UPDATE and frame.clip_contents:
+		DisplayServer.accessibility_update_set_flag(frame.get_accessibility_element(), DisplayServer.FLAG_CLIPS_CHILDREN, false)
 	if what == Node.NOTIFICATION_ACCESSIBILITY_UPDATE and frame.has_meta(MARKED):
 		frame.remove_meta(MARKED)
 		_mark.call_deferred(frame.get_instance_id(), "")
 	if what != CanvasItem.NOTIFICATION_VISIBILITY_CHANGED or not frame.is_inside_tree() or not frame.get_tree().is_accessibility_enabled():
 		return
 	frame.queue_accessibility_update()
-	if frame.is_visible_in_tree():
+	var around := instance_from_id(_marked_last[1]) as Node if _marked_last[0] == Engine.get_process_frames() else null
+	if frame.is_visible_in_tree() and (around == null or not around.is_ancestor_of(frame)):
+		_marked_last = [Engine.get_process_frames(), frame.get_instance_id()]
 		frame.set_meta(MARKED, true)
 		_marks += 1
 		_mark(frame.get_instance_id(), MARK.repeat(_marks % MARKS + 1))

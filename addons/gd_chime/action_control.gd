@@ -4,7 +4,6 @@ const Commands := preload("commands.gd")
 const Prompts := preload("prompts.gd")
 const Phrase := preload("phrase.gd")
 const Actions := preload("actions.gd")
-const Spoken := preload("spoken.gd")
 
 ## A control that draws one of its place's actions: pressed while the door
 ## would not refuse it, it dispatches the action, and it glows while the

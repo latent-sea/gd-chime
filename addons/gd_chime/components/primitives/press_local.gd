@@ -1,7 +1,6 @@
 extends "../../face.gd"
 
 const Local := preload("local.gd")
-const Spoken := preload("../../spoken.gd")
 
 ## A local press: a face whose press sets a local, and does nothing else.
 ##

@@ -168,8 +168,8 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE:
 		_chimes.unfollow(self, &"plan")
 		return
-	if what == NOTIFICATION_ACCESSIBILITY_UPDATE:
-		Spoken.list_whole(self)
+	Spoken.frame_told(self, what)
+	if what == NOTIFICATION_ACCESSIBILITY_UPDATE: Spoken.list_whole(self)
 	# laid out only once it has a room, its bars hidden till then, and never once its app is let go: no plan for nothing
 	_stale = _stale or what == NOTIFICATION_THEME_CHANGED
 	_shown_again = _shown_again or what == NOTIFICATION_VISIBILITY_CHANGED and is_visible_in_tree()

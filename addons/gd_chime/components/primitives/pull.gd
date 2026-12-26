@@ -4,6 +4,7 @@ const Motion := preload("../../motion.gd")
 const Touch := preload("../../touch.gd")
 const Shift := preload("shift.gd")
 const Reads := preload("../../reads.gd")
+const Spoken := preload("../../spoken.gd")
 
 ## Pull to refresh: a list drawn down past its top by a finger opens, above
 ## it, what says letting go will refresh it; let go far enough, the refresh
@@ -150,6 +151,7 @@ func _tall() -> float:
 ## The indicator, shown only while it is open, in the room the pull opened,
 ## its foot on the scroll's top; the scroll in the room below.
 func _notification(what: int) -> void:
+	Spoken.frame_told(self, what)  # a reader told what it holds, in sight or not
 	if what == NOTIFICATION_SORT_CHILDREN:
 		var indicator: Control = get_child(0)
 		indicator.visible = _open > 0.0
