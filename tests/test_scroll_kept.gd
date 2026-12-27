@@ -8,7 +8,8 @@ extends SceneTree
 ##
 ## Scrolled, a detour and Back find the same offset, and the same screen
 ## entered as another view keeps its own; content that arrives later is
-## waited for rather than clamped short; focus moved by the keys brings a
+## waited for rather than clamped short, and a scroll built with it, after
+## the reader came, keeps its place from their first move; focus moved by the keys brings a
 ## row into view, and focus given back on arrival never scrolls away from
 ## where the reader stood; a virtual list returns to its row, not to pixels.
 ## In every kind of list that runs down, the row with the focus is shown
@@ -69,6 +70,7 @@ func _init() -> void:
 	await _verdict.states(_scrolled_a_detour_and_back_find_it_where_it_was_and_another_view_keeps_its_own)
 	await _verdict.states(_a_fresh_visit_stands_at_the_top_and_a_strip_round_every_screen_stays_put)
 	await _verdict.states(_content_arriving_later_is_waited_for_never_clamped_short)
+	await _verdict.states(_one_built_after_the_reader_arrived_keeps_its_place_from_the_first_move)
 	await _verdict.states(_focus_moved_by_the_keys_brings_a_row_into_view)
 	await _verdict.states(_focus_given_back_on_arrival_never_scrolls_away_from_where_the_reader_stood)
 	await _verdict.states(_a_virtual_list_returns_to_its_row)
@@ -199,6 +201,41 @@ func _content_arriving_later_is_waited_for_never_clamped_short() -> void:
 	await _a_frame_passes()
 	await _a_frame_passes()
 	_verdict.check(scroll.scroll_vertical == 300, "away and back again while it waited, and then the content arriving, it goes to where it stood - the wait was never written down as where it stands: %d" % scroll.scroll_vertical)
+	_done()
+
+
+## A page whose scroll is built once its content comes, the reader on the screen already: their first move away and Back find it
+## where it was, and by a link again it stands at its top.
+func _one_built_after_the_reader_arrived_keeps_its_place_from_the_first_move() -> void:
+	_made = Fixture.new(root, {&"opens": "open"})
+	var ui := _made.ui
+	_model = Fixture.Model.new(_made.chimes, &"list")
+	_made.commands.register(Chimes.GLOBAL, &"opens", _model)
+	_model.set_value(&"items", [])
+	var page := func(_sent: Bound) -> Desc: return ui.scroll(ui.column(range(ROWS).map(func(at: int) -> Desc: return ui.text("line %d" % at)))).named(&"scroll")
+	var listed := ui.each(_model.of(&"items"), page, func(sent: Dictionary) -> int: return sent["id"]).grow()
+	var placing := [null]  # the scroll placed as the list's screen is filled, while one is here
+	var fills := {on_fill = func(_token: Variant) -> void: if placing[0] != null: placing[0].notification(Container.NOTIFICATION_SORT_CHILDREN)}
+	ui.start(ui.app(&"app", [ui.stack([ui.screen(&"list", [ui.column([ui.pressable(&"opens", {}, [ui.text("above")]), listed])], null, fills), ui.screen(&"elsewhere", [ui.pressable(&"opens", {}, [ui.text("elsewhere")])])])]))
+	await _a_frame_passes()
+	await _go(&"list")
+	_model.set_value(&"items", [{"id": 1}])
+	await _a_frame_passes()
+	await _a_frame_passes()
+	var scroll: ScrollContainer = ui.node_named(&"scroll")
+	await _scroll_by_hand(scroll, 100.0)
+	var stood := scroll.scroll_vertical
+	await _go(&"elsewhere")
+	await _back()
+	_verdict.check(stood == 100 and scroll.scroll_vertical == stood, "built after the reader came, a scroll is found where it was from their first move on: %d, left at %d" % [scroll.scroll_vertical, stood])
+	await _go(&"elsewhere")
+	placing[0] = scroll
+	await _back()
+	_verdict.check(scroll.scroll_vertical == stood, "placed within the move, before its bell, there too: %d" % scroll.scroll_vertical)
+	placing[0] = null
+	await _go(&"elsewhere")
+	await _go(&"list")
+	_verdict.check(scroll.scroll_vertical == 0, "and by a link again it stands at its top: %d" % scroll.scroll_vertical)
 	_done()
 
 
