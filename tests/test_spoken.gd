@@ -13,6 +13,8 @@ extends SceneTree
 ## as it is; the canvas an app stands on, and a plan, do so as they are told
 ## by the engine; a drawing says the lines it was given for the value it draws,
 ## and one given none says nothing; what is put in is internal, so a walk of the pieces never meets it;
+## a press's words are left to its name, its label told to no reader, while words standing alone and a figure the name leaves
+## out keep theirs;
 ## and with no reader running a frame shown or hidden describes nothing.
 ##
 ## The engine's own fault this goes round is seen only from a reader's side: the
@@ -34,6 +36,7 @@ func _initialize() -> void:
 	await _verdict.states(_the_canvas_does_so_as_the_engine_tells_it)
 	await _verdict.states(_a_plan_does_so_too)
 	await _verdict.states(_a_drawing_says_the_words_it_was_given_for_what_it_draws_now)
+	await _verdict.states(_a_press_s_words_are_told_once)
 	await _verdict.states(_with_no_reader_a_frame_shown_describes_nothing)
 	quit(_verdict.deliver(get_script()))
 
@@ -125,3 +128,36 @@ func _with_no_reader_a_frame_shown_describes_nothing() -> void:
 	_verdict.check(not is_accessibility_enabled() and inside.accessibility_description == "" and not frame.has_meta(Spoken.MARKED), "with no reader running a frame shown describes nothing")
 	frame.queue_free()
 	await process_frame
+
+
+func _a_press_s_words_are_told_once() -> void:
+	var host := Control.new()
+	root.add_child(host)
+	var made := Fixture.new(root)
+	var local: Object = made.ui.local(0)
+	var parts: Array = [made.ui.press_local(local, 1, [made.ui.text("Open", Themes.WORDS)]), made.ui.text("Open", Themes.WORDS), made.ui.press_local(local, 2, [made.ui.text("5", Themes.WORDS)]).about("Emma"),
+		made.ui.press_local(local, 3, [made.ui.text("5", Themes.WORDS)]).about("Room 15"), made.ui.press_local(local, 4, [made.ui.text("5", Themes.WORDS)]).about("Room 5")]
+	var clock := made.ui.build(made.ui.press_local(local, 5, [made.ui.text("Closed", Themes.WORDS)]).about("Shop"), host)
+	var one := func(on: Node) -> Label: return on.find_children("*", "Label", true, false)[0]
+	var told := parts.map(func(part: Object) -> Label: return one.call(made.ui.build(part, host)))
+	await process_frame
+	# the engine's telling, which comes only with a reader
+	for label: Label in told + [one.call(clock)]:
+		label.get_parent()._notification(Node.NOTIFICATION_ACCESSIBILITY_UPDATE)
+	await process_frame
+	_verdict.check(told.map(_left_out) == [true, false, false, false, false],
+		"a press's words are its name's alone; words by themselves, a figure its name leaves out, and one found only within another figure or in what the press is about, are still told: %s" % [told.map(_left_out)])
+	var closed: bool = _left_out(one.call(clock))
+	one.call(clock).text = "0:41"
+	var ticking: bool = _left_out(one.call(clock))
+	one.call(clock).text = "Closed"
+	_verdict.check(closed and not ticking and _left_out(one.call(clock)), "a label whose words come to be left out of its press's name is told again, and left to the name once it says them: %s %s" % [closed, ticking])
+	_verdict.check([["5", "15"], ["5", "1.5"], ["41", "0:41"], ["5", "-5"], ["Page", "Pages"], ["(i)", "The (i)"], ["Open", "Open, Open"]].map(func(pair: Array) -> int: return Spoken.times(pair[0], pair[1])) == [0, 0, 0, 0, 0, 1, 2],
+		"words stand whole in a name, or not at all")
+	host.free()
+	made.done()
+
+
+## Whether a reader is not told this label, since the name of its press says it: a label made one that asks, and what it answers.
+static func _left_out(label: Label) -> bool:
+	return label.get_script() == Spoken.Unsaid and Spoken.is_said(label)

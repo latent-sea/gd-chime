@@ -86,6 +86,8 @@ func _listen(on: bool) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_FOCUS_EXIT and _listening:
 		_listen(false)
+	if what == NOTIFICATION_ACCESSIBILITY_UPDATE:
+		Spoken.once(_words)
 
 
 func get_state() -> StringName:

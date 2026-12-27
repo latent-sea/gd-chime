@@ -44,7 +44,11 @@ func _notification(what: int) -> void:
 
 ## Its name to a screen reader (spoken.gd): it has no action to be called by.
 func get_spoken() -> String:
-	return Spoken.name_of(self, "", str(about.read()) if about is Bound else about)
+	return Spoken.name_of(self, "", get_about())
+
+
+func get_about() -> String:
+	return str(about.read()) if about is Bound else about
 
 
 ## Drawn again, it may be the one chosen now, or be about something else: a

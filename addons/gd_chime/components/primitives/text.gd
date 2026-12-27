@@ -129,6 +129,8 @@ func preferred_size() -> Vector2:
 ## would go on needing what they needed at no width, a letter to a line,
 ## and a stack of screens counting them would be taller than its window.
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_ACCESSIBILITY_UPDATE:
+		Spoken.once(_label)
 	if what == NOTIFICATION_SORT_CHILDREN and _label.autowrap_mode != TextServer.AUTOWRAP_OFF:
 		update_minimum_size()
 	# another look, or the look dressed in another font: the reach and the words' measure are worked out again when next asked
@@ -160,6 +162,8 @@ func refresh() -> void:
 		_wear(kind)
 	var before := _label.text
 	_label.text = said(_content.read() if _content is Bound else _content)
+	if _label.text != before:
+		queue_accessibility_update()
 	# words that wrap, said again: their widest word and their one line may have moved where the label's own least has not
 	if _label.autowrap_mode != TextServer.AUTOWRAP_OFF and _label.text != before:
 		update_minimum_size()

@@ -52,6 +52,13 @@ extends RefCounted
 ## outside it, which the engine says of each that does, AccessKit leaves out of the list whatever is out of sight; and scrolled
 ## into sight it was unknown, as above, so that leaving a page scrolled down ended the game (T-917). So no part here says it.
 ##
+## A PRESS'S WORDS ARE HEARD ONCE, as its name. The engine tells a reader of the label that draws them as well, so it is
+## made one no reader comes to (once): the label alone and never what holds it, for a hidden part holding others can cut
+## the list, as above, and a hidden label was measured not to, whatever stood beside it. Words the name does not say are
+## still told by their label: whether it says them is asked each time the label or its press is told, since either may
+## change (a clock's "Closed" that comes to say "0:41"), and they must stand whole in the name, no 5 found in a 15, and once
+## more than in what the press is about. Measured on the same bus: a label silenced and then told again is back in the list.
+##
 ## It must never say more than the screen does: a name is no place for a
 ## result the reader has not been shown.
 
@@ -60,9 +67,18 @@ const MARK := "\u200b"
 const MARKS := 4
 ## What a frame is marked with while what it holds wears MARK.
 const MARKED := &"gd_chime_reader_marked"
+## This script, for the class in it to ask.
+const Spoken := preload("spoken.gd")
 
 static var _marks := 0  # how many times a frame has been marked
 static var _marked_last: Array = [-1, 0]  # the frame number one was last marked in, and which: what stands in it is marked with it
+
+
+## A label in a press, told to a reader only while the press's name does not say its words.
+class Unsaid extends Label:
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_ACCESSIBILITY_UPDATE:
+			DisplayServer.accessibility_update_set_flag(get_accessibility_element(), DisplayServer.FLAG_HIDDEN, Spoken.is_said(self) or not is_visible_in_tree())
 
 
 ## `on` told to the reader as a button of this name; `chosen` null for one that is never the one chosen.
@@ -80,6 +96,10 @@ static func named(on: Control, name: String, usable: bool, press: Callable) -> v
 	DisplayServer.accessibility_update_set_flag(element, DisplayServer.FLAG_DISABLED, not usable)
 	if usable:
 		DisplayServer.accessibility_update_add_action(element, DisplayServer.ACTION_CLICK, func(_given: Variant) -> void: press.call())
+	# each label its name may have come to say, or no longer says, told again after it
+	for label: Label in on.find_children("*", "Label", true, false):
+		if label is Unsaid:
+			label.queue_accessibility_update.call_deferred()
 
 
 ## What a control is called: the words it shows, after what it does where they hold no letter, or where it is told what that is `about`.
@@ -92,6 +112,48 @@ static func name_of(on: Node, does: String, about: String) -> String:
 	if does == "":
 		return about + (", " + shown if lettered else "")
 	return does + (": " if about + shown != "" else "") + about + (", " if about != "" and shown != "" else "") + shown
+
+
+## What a label says left to the press it stands in, where it stands in one, while the press's name says it (is_said);
+## asked as whoever draws the label is told on NOTIFICATION_ACCESSIBILITY_UPDATE, so only while a reader runs. The press is
+## told again with it: its words may have moved.
+static func once(label: Label) -> void:
+	var press := _press_of(label)
+	if press != null:
+		# once the engine has told every part, since it is going through them now
+		_unsaid.call_deferred(label.get_instance_id())
+		press.queue_accessibility_update.call_deferred()
+
+
+static func _unsaid(id: int) -> void:
+	var label := instance_from_id(id) as Label
+	if label != null and label.get_script() == null:
+		label.set_script(Unsaid)
+	if label != null:
+		label.queue_accessibility_update()
+
+
+## The press a label stands in, the nearest one outward, or none.
+static func _press_of(label: Label) -> Node:
+	var press := label.get_parent()
+	# outward to the press, if there is one
+	while press != null and not press.has_method("get_spoken"):
+		press = press.get_parent()
+	return press
+
+
+## Whether the press a label stands in says its words in its name now: more often than what it is about says them.
+static func is_said(label: Label) -> bool:
+	var press := _press_of(label)
+	var says := label.text.strip_edges().replace("\u200b", "")
+	return press != null and says != "" and times(says, press.get_spoken()) > (times(says, press.get_about()) if press.has_method("get_about") else 0)
+
+
+## How many times `says` stands whole in `name`: no letter or figure straight before or after it, nor a figure's sign, or its
+## point, comma or colon with more of it beyond.
+static func times(says: String, name: String) -> int:
+	var whole := RegEx.create_from_string("(?<![\\p{L}\\p{N}+−-])(?<!\\p{N}[.,:/])\\Q" + says.replace("\\E", "\\E\\\\E\\Q") + "\\E(?![\\p{L}\\p{N}])(?![.,:/]\\p{N})")
+	return whole.search_all(name).size()
 
 
 ## Every word showing in a control, in the order it is built.
