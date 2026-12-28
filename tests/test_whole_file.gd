@@ -27,6 +27,11 @@ const Verdict := preload("res://tests/verdict.gd")
 
 ## The folder these files are written in, made fresh for the run.
 const FOLDER := "user://test_whole_file"
+## How many writers are killed as they write, how many of them write at once, and how long one is given to start and
+## write, in milliseconds.
+const KILLS := 60
+const WRITERS := 6
+const STARTS_WITHIN_MSEC := 30000
 ## What the kept file holds before a full disk is asked to take more.
 const BEFORE := "{\"kept\": \"before\"}"
 ## Mounts a 64 KB disk at $1, keeps in it what the file $2 holds, fills it, and runs this script there as the writer.
@@ -204,21 +209,40 @@ func _writes_over_and_over(path: String) -> void:
 
 
 func _a_writer_killed_at_any_moment_leaves_a_whole() -> void:
-	var path := _made("again.json", "{\"count\": 0, \"pad\": \"\"}")
 	var whole := 0
 	var counts: Array = []
-	# each kill, at a moment of its own
-	for kill: int in 60:
-		var writer := OS.create_process(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"), "--script", "res://tests/test_whole_file.gd", "--", "--again=" + ProjectSettings.globalize_path(path)])
-		OS.delay_msec(700 + (kill * 37) % 400)
-		OS.kill(writer)
-		OS.delay_msec(50)
-		var read: Variant = JSON.parse_string(WholeFile.read_text(path)) if WholeFile.there(path) else null
-		if read is Dictionary and read.has("count"):
-			whole += 1
-			counts.append(int(read["count"]))
-	_verdict.check(whole == 60, "a writer killed at any moment leaves a file there that reads whole, 60 times of 60: %d whole, last counts %s" % [whole, counts.slice(-5)])
-	_verdict.check(counts.any(func(count: int) -> bool: return count > 0), "and the writer had written before it was killed: %s" % [counts.slice(-5)])
+	# KILLS kills, WRITERS at a time so the engines start side by side, each writer with a file of its own
+	for first: int in range(0, KILLS, WRITERS):
+		var paths: Array[String] = []
+		var writers: Array[int] = []
+		# each writer started
+		for kill: int in range(first, first + WRITERS):
+			var path := _made("again_%d.json" % kill, "{\"count\": 0, \"pad\": \"\"}")
+			paths.append(path)
+			writers.append(OS.create_process(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"), "--script", "res://tests/test_whole_file.gd", "--", "--again=" + ProjectSettings.globalize_path(path)]))
+		# each writer, once it has written, killed at a moment of its own
+		for at: int in WRITERS:
+			var limit := Time.get_ticks_msec() + STARTS_WITHIN_MSEC
+			# a look every few milliseconds until its first write is there
+			while _count_in(paths[at]) <= 0 and Time.get_ticks_msec() < limit:
+				OS.delay_msec(5)
+			OS.delay_msec(((first + at) * 37) % 100)
+			OS.kill(writers[at])
+			OS.delay_msec(50)
+			var read: Variant = JSON.parse_string(WholeFile.read_text(paths[at])) if WholeFile.there(paths[at]) else null
+			if read is Dictionary and read.has("count"):
+				whole += 1
+				counts.append(int(read["count"]))
+	_verdict.check(whole == KILLS, "a writer killed at any moment leaves a file there that reads whole, %d times of %d: %d whole, last counts %s" % [KILLS, KILLS, whole, counts.slice(-5)])
+	_verdict.check(counts.all(func(count: int) -> bool: return count > 0), "and every writer had written before it was killed: %s" % [counts])
+
+
+## The count in the file at `path`, read without putting anything back as WholeFile's reads do; 0 while it cannot be read.
+func _count_in(path: String) -> int:
+	var parser := JSON.new()
+	if parser.parse(FileAccess.get_file_as_string(path)) != OK or not parser.data is Dictionary:
+		return 0
+	return int((parser.data as Dictionary).get("count", 0))
 
 
 func _a_copy_aside_that_fails_stops_the_write() -> void:
