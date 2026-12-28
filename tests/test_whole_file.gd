@@ -32,6 +32,8 @@ const FOLDER := "user://test_whole_file"
 const KILLS := 60
 const WRITERS := 6
 const STARTS_WITHIN_MSEC := 30000
+## How long a writer writes where nothing kills it, so one whose run was itself killed ends: every wait of its group and more.
+const WRITES_FOR_MSEC := 240000
 ## What the kept file holds before a full disk is asked to take more.
 const BEFORE := "{\"kept\": \"before\"}"
 ## Mounts a 64 KB disk at $1, keeps in it what the file $2 holds, fills it, and runs this script there as the writer.
@@ -62,6 +64,7 @@ func _init() -> void:
 		# run again as a writer that writes over and over until it is killed
 		if arg.begins_with("--again="):
 			_writes_over_and_over(arg.trim_prefix("--again="))
+			quit(0)
 			return
 	DirAccess.make_dir_recursive_absolute(FOLDER)
 	await _verdict.states(_written_it_holds_every_byte_and_nothing_is_left_beside)
@@ -203,8 +206,11 @@ func _a_file_removed_leaves_nothing_to_take_up() -> void:
 
 ## The writer killed at random moments: a file it writes over and over, a count each time, at `path`.
 func _writes_over_and_over(path: String) -> void:
-	# each write, the next count, until killed
-	for count: int in range(1, 100000000):
+	var ends := Time.get_ticks_msec() + WRITES_FOR_MSEC
+	var count := 0
+	# each write, the next count, until killed; or until it has written far longer than any kill waits, its run gone
+	while Time.get_ticks_msec() < ends:
+		count += 1
 		WholeFile.written_text(path, "{\"count\": %d, \"pad\": \"%s\"}" % [count, "x".repeat(count % 4000)])
 
 
