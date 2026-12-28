@@ -204,7 +204,8 @@ func refresh() -> void:
 ## The builder's door: the field, and its reason under the line unless a local keeps the refusal.
 static func build(ui: RefCounted, desc: RefCounted, parent: Node) -> Control:
 	var made: Control = ui.primitive(&"field").new(ui.chimes, ui.commands, desc.props["action"], desc.props["style"], ui.region(), desc.props["takes_focus"], desc.props)
-	made._line.accessibility_name = made.tr(ui.actions.get_words(desc.props["action"])) if ui.actions.has(desc.props["action"]) else ""
+	# its action's words, or what it is about where it has no action: a line that keeps a local (desc.gd, about)
+	made._line.accessibility_name = desc.props["about"] if desc.props.has("about") else made.tr(ui.actions.get_words(desc.props["action"])) if ui.actions.has(desc.props["action"]) else ""
 	ui.attach(made, parent, desc.facts)
 	if desc.props["refused"] == null:
 		ui.build(ui.text(made.reason(), Themes.REASON).hides_empty().wraps(), made)
