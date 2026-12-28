@@ -178,9 +178,9 @@ func _notification(what: int) -> void:
 	asked.wired(self)
 	ui.start(asked.describe(), asked.broken, builds_over_msec == 0.0)
 	_joining = BuiltOverFrames.new(self, canvas, ui, builds_over_msec) if builds_over_msec > 0.0 else null
-	# the walk begun once everything stands; it waits its own frames, so it is simply begun
-	if OS.get_cmdline_user_args().has(PROBE_SWITCH):
-		_probe = asked.probe()
+	# the walk begun once everything stands, where the application has one; it waits its own frames, so it is simply begun
+	_probe = asked.probe() if OS.get_cmdline_user_args().has(PROBE_SWITCH) else null
+	if _probe != null:
 		_probe.run()
 
 

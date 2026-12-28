@@ -232,17 +232,17 @@ func fit() -> void:
 	if real_um > 0:
 		drawn = real_um / 25400.0 * dpi * float(reads_zoom.call()) * scale_by
 	viewport.size_2d_override = Vector2i((size / drawn).round())
-	# how big a base pixel is drawn on the glass, said for every finger's target, which reads it as a finger lands
-	viewport.set_meta(Touch.PIXEL_UM, drawn * 25400.0 / dpi)
+	# how big a base pixel is drawn on the glass, said for every finger's target, which reads it as a finger lands; and moved, as a window is made larger at one shape,
+	# what is laid out in millimetres laid out again though the canvas holds the same: the outermost first, or a page is planned in the room it is about to leave
+	var drawn_um := drawn * 25400.0 / dpi
+	if viewport.get_meta(Touch.PIXEL_UM, drawn_um) != drawn_um: canvas.propagate_call(&"queue_sort", [], true)
+	viewport.set_meta(Touch.PIXEL_UM, drawn_um)
 	canvas.set_insets(SafeArea.insets(SafeArea.covered(window, rect, unobscured, keyboard, corner, dpi), drawn, gutter, ends))
 	if turning:
 		_measure_again.call_deferred()
 
 
-## Once the turn has been laid out, everything on the canvas asked what it
-## needs again, and so laid again in the safe rect by it. DEFERRED, NEVER
-## AWAITED: the deferred call is dropped if this is freed before the end of
-## the frame.
+## Once the turn is laid out, everything on the canvas asked what it needs again, and laid in the safe rect by it. DEFERRED, NEVER AWAITED: dropped if this is freed first.
 func _measure_again() -> void:
 	# every piece standing on the canvas
 	for piece: Node in canvas.get_children():

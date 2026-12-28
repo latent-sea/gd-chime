@@ -15,7 +15,11 @@ extends SceneTree
 ## moving lays it out again, with the room unchanged; shown again with nothing
 ## it read, its room nor its look moved, its pieces stand where the last plan
 ## put them and the plan is not asked again (a page come back to), but a piece
-## changed while it was hidden has it asked again; a field's typed
+## changed while it was hidden has it asked again; and on an easel's canvas a
+## window made larger or smaller at the same shape, whose canvas holds the same
+## base pixels each drawn larger or smaller on the glass, has it asked again,
+## shown or hidden meanwhile (T-1025: a plan in millimetres kept the last
+## window's); a field's typed
 ## words are drawn at the plan's size, as a label's are; and a planned inside
 ## another keeps its own words' sizes when the one round it lays out again,
 ## leaving that piece's words to its kind; and with no room at all it shows no
@@ -37,6 +41,7 @@ const Themes := preload("res://addons/gd_chime/theme.gd")
 const Desc := preload("res://addons/gd_chime/components/primitives/desc.gd")
 const Planned := preload("res://addons/gd_chime/planned.gd")
 const Touch := preload("res://addons/gd_chime/touch.gd")
+const Easel := preload("res://addons/gd_chime/easel.gd")
 
 ## The look's bar and step (theme_placeholders.gd).
 const BAR := 24.0
@@ -58,6 +63,7 @@ func _init() -> void:
 	await _verdict.states(_a_piece_left_out_is_hidden_its_own_height_is_its_least_and_its_ground_reaches_past_it)
 	await _verdict.states(_a_value_its_plan_read_moving_lays_it_out_again)
 	await _verdict.states(_shown_again_with_nothing_moved_its_last_plan_stands)
+	await _verdict.states(_a_window_of_the_same_shape_and_another_size_lays_it_out_again)
 	await _verdict.states(_hidden_it_comes_back_scrolled_where_it_was_left)
 	await _verdict.states(_a_field_s_typed_words_are_drawn_at_the_plan_s_size)
 	await _verdict.states(_a_planned_inside_another_keeps_its_words_sizes_as_the_outer_lays_out_again)
@@ -107,6 +113,51 @@ func _each_piece_stands_at_the_plan_s_rect_at_its_type_size() -> void:
 	_verdict.check(_asked.back() == Vector2(500, 400) and one.size.x == 500.0, "asked again in the room as it moves, and laid there: %s, %s" % [_asked.back(), one.size])
 	host.free()
 	made.done()
+
+
+## A piece 40 mm wide by its plan, so never narrower than its word, on an easel across a window of one shape at three sizes.
+func _a_window_of_the_same_shape_and_another_size_lays_it_out_again() -> void:
+	var was := root.size
+	root.size = Vector2i(1280, 720)
+	var easel := Easel.new()
+	easel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	easel.canvas.theme = Themes.new(Themes.NEUTRAL)
+	easel.reads_dpi = func() -> int: return 96
+	root.add_child(easel)
+	await _a_frame_passes()
+	var made := Fixture.new(easel.canvas)
+	var asked: Array = []
+	var plan := func(room: Vector2, on: Control) -> Dictionary:
+		asked.append([room, on.get_viewport().get_meta(Touch.PIXEL_UM)])
+		return {"rects": [Rect2(0, 0, 40000.0 / float(on.get_viewport().get_meta(Touch.PIXEL_UM)), 40)], "types": [0], "size": Vector2(100, 40)}
+	made.ui.build(made.ui.column([made.ui.column([made.ui.planned([made.ui.text("ten", Themes.WORDS).named(&"one")], plan, &"Planned").grow().named(&"planned")]).grow()]).grow(), easel.canvas)
+	await _a_frame_passes()
+	var planned: Control = made.ui.node_named(&"planned")
+	var one: Control = made.ui.node_named(&"one")
+	var holds := easel.viewport.size_2d_override
+	# how wide the piece is drawn on the glass, in millimetres
+	var wide := func() -> float: return one.size.x * float(easel.viewport.get_meta(Touch.PIXEL_UM)) / 1000.0
+	var drawn: Array = [wide.call()]
+	# larger, then as it was, each at the same shape
+	for to: Vector2i in [Vector2i(1920, 1080), Vector2i(1280, 720)]:
+		root.size = to
+		await _a_frame_passes()
+		drawn.append(wide.call())
+	_verdict.check(easel.viewport.size_2d_override == holds and drawn.all(func(mm: float) -> bool: return absf(mm - 40.0) < 0.1), "40 mm wide on the glass at each size, the canvas holding the same %s: %s" % [holds, drawn])
+	planned.visible = false
+	root.size = Vector2i(1920, 1080)
+	await _a_frame_passes()
+	planned.visible = true
+	await _a_frame_passes()
+	_verdict.check(absf(wide.call() - 40.0) < 0.1, "and shown again after the window moved while it was hidden: %s mm" % wide.call())
+	asked.clear()
+	root.size = Vector2i(1500, 1400)
+	await _a_frame_passes()
+	_verdict.check(not asked.is_empty() and asked.all(func(one_asked: Array) -> bool: return one_asked == [planned.size, easel.viewport.get_meta(Touch.PIXEL_UM)]), "and to another shape, it is asked only in the room it ends with, at the size a pixel ends drawn: asked %s, ends %s" % [asked, planned.size])
+	made.done()
+	easel.free()
+	root.size = was
+	await _a_frame_passes()
 
 
 func _with_no_room_it_shows_no_bar_and_keeps_where_it_is_scrolled() -> void:
