@@ -351,7 +351,7 @@ func _a_field_s_typed_words_are_drawn_at_the_plan_s_size() -> void:
 		return {"rects": [Rect2(0, 0, 400, 60)], "types": [33], "size": room}
 	made.ui.build(made.ui.planned([made.ui.field(&"types_a_name").named(&"typed")], plan, &"Planned"), host)
 	await _a_frame_passes()
-	var typed: LineEdit = Planned.fields_in(made.ui.node_named(&"typed").get_parent())[0]
+	var typed: LineEdit = Planned.words_in(made.ui.node_named(&"typed").get_parent()).filter(func(one: Control) -> bool: return one is LineEdit)[0]
 	_verdict.check(typed.get_theme_font_size(&"font_size") == 33, "the field's typed words at the plan's size, 33: %s" % typed.get_theme_font_size(&"font_size"))
 	host.free()
 	made.done()

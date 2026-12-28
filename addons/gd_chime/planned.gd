@@ -55,6 +55,7 @@ var _room := Vector2.ZERO  # the room the plan was last asked in, the bars' set 
 var _asked_in: Array = []  # its size and its scale on the screen when the plan was last asked
 var _stale := true  # whether what the plan read or the look moved since it was last asked
 var _shown_again := false  # whether it has just been shown again, and not laid out since
+var _shown_on := -1  # the frame it was last laid out on as shown again: laid out twice on it, as its words settle, one plan does
 var _placing := false  # whether its pieces are being placed, when the bars' values moving lay nothing again
 var _scrolled_on := -1  # the frame a bar last moved on, when the plan stands and its pieces are only placed again
 var _least: Vector2
@@ -108,31 +109,25 @@ func bars() -> Array[ScrollBar]:
 	return [_down, _across]
 
 
-## Every field a piece holds, its words typed in sized as a label's are, its own internal ones among them; none in a
-## planned inside it, whose words its own plan sizes (a nested plan's blocks: an outer pass took their sizes away and
-## the words showed small for a frame, Ian 2026-11-06).
-static func fields_in(piece: Node) -> Array[LineEdit]:
-	var found: Array[LineEdit] = []
+## Every label and every field a piece holds, a field's typed words sized as a label's are, its own internal ones among
+## them, as a text keeps its own; none in a planned inside it, whose words its own plan sizes (a nested plan's blocks: an
+## outer pass took their sizes away and the words showed small for a frame, Ian 2026-11-06). Put in `found` in one walk of
+## the piece: a list of many rows walks every one as it is laid (T-1050).
+static func words_in(piece: Node, found: Array[Control] = []) -> Array[Control]:
 	# the piece and everything under it, internal children included, but no planned's inside it
 	for child: Node in piece.get_children(true):
 		if child.is_in_group(PLANNED):
 			continue
-		if child is LineEdit:
+		if child is Label or child is LineEdit:
 			found.append(child)
-		found.append_array(fields_in(child))
+		words_in(child, found)
 	return found
 
 
-## Every label in a piece, its own internal ones among them, as a text keeps its own; none in a planned inside it (fields_in).
+## Every label among them.
 static func labels_in(piece: Node) -> Array[Label]:
 	var found: Array[Label] = []
-	# the piece and everything under it, internal children included, but no planned's inside it
-	for child: Node in piece.get_children(true):
-		if child.is_in_group(PLANNED):
-			continue
-		if child is Label:
-			found.append(child)
-		found.append_array(labels_in(child))
+	found.assign(words_in(piece).filter(func(one: Control) -> bool: return one is Label))
 	return found
 
 
@@ -181,12 +176,13 @@ func _notification(what: int) -> void:
 	# what the plan stands on beyond what it reads: its size, its scale on the screen, how big a base pixel is drawn on the glass (easel.gd), each piece's least room
 	var asked_in: Array = [size, get_global_transform_with_canvas().get_scale(), get_viewport().get_meta(Touch.PIXEL_UM, 0.0), pieces().map(func(piece: Control) -> Vector2: return piece.get_combined_minimum_size())]
 	# the last plan kept while hidden, on the first layout after being shown again, and scrolled, nothing it stood on having moved
-	if not ((_shown_again or _scrolled_on == Engine.get_process_frames() or not is_visible_in_tree()) and not _stale and asked_in == _asked_in):
+	if not ((_shown_again or Engine.get_process_frames() in [_shown_on, _scrolled_on] or not is_visible_in_tree()) and not _stale and asked_in == _asked_in):
 		var answer: Array = _planned()
 		_laid = answer[0]
 		_room = answer[1]
 		_asked_in = asked_in
 		_stale = false
+	_shown_on = Engine.get_process_frames() if _shown_again and is_visible_in_tree() else _shown_on
 	_shown_again = _shown_again and not is_visible_in_tree()
 	var all: Vector2 = _laid["size"]
 	var thickness := float(get_theme_constant(&"bar", _look))
@@ -202,8 +198,11 @@ func _notification(what: int) -> void:
 	# each piece at its type size, then where the plan puts it, less how far it is scrolled
 	for at: int in held.size():
 		var type: int = _laid["types"][at]
-		# every word in the piece, sized as the plan says or as its kind says; none of one itself planned (fields_in)
-		for words: Control in [] if held[at].is_in_group(PLANNED) else Array(labels_in(held[at])) + Array(fields_in(held[at])):
+		var said: Array[Control] = []
+		if not held[at].is_in_group(PLANNED):
+			words_in(held[at], said)
+		# every word in the piece, sized as the plan says or as its kind says; none of one itself planned (words_in)
+		for words: Control in said:
 			# only where it moves: a size set again tells the words their look moved, which would lay this out again
 			if type > 0 and (not words.has_theme_font_size_override(&"font_size") or words.get_theme_font_size(&"font_size") != type):
 				words.add_theme_font_size_override(&"font_size", type)
@@ -215,8 +214,8 @@ func _notification(what: int) -> void:
 		if _scrolled_on == Engine.get_process_frames(): held[at].queue_redraw()
 		held[at].visible = _laid["shown"][at] if _laid.has("shown") else true
 		# the piece's words lined up as the plan says, where it says
-		for words: Label in labels_in(held[at]) if _laid.has("aligns") and not held[at].is_in_group(PLANNED) else []:
-			words.horizontal_alignment = _laid["aligns"][at]
+		for words: Control in said.filter(func(one: Control) -> bool: return one is Label) if _laid.has("aligns") else []:
+			(words as Label).horizontal_alignment = _laid["aligns"][at]
 	_placing = false
 	queue_accessibility_update(); queue_redraw()  # a piece hidden now may cut a reader's list short (Spoken.list_whole)
 
