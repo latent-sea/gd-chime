@@ -61,10 +61,13 @@ func refresh() -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_ACCESSIBILITY_UPDATE and _tells.is_valid():
+	# never while it is hidden: a line made then is unknown to a reader's bus, and letting it go ends the app (spoken.gd; T-1028)
+	if what == NOTIFICATION_ACCESSIBILITY_UPDATE and _tells.is_valid() and is_visible_in_tree():
 		_told = Spoken.tell_lines(self, _told, get_told())
 	if what == NOTIFICATION_VISIBILITY_CHANGED:
 		_say()
+		if _tells.is_valid():
+			queue_accessibility_update()
 
 
 ## Its words said where it is seen and they are not those it said last.
@@ -86,6 +89,9 @@ func _get_minimum_size() -> Vector2:
 
 func _draw() -> void:
 	_paint.call(self, _shown)
+	# drawn again, by a plan that laid it anew or a list scrolled, it may show other words
+	if _tells.is_valid():
+		queue_accessibility_update()
 
 
 static func build(ui: RefCounted, desc: RefCounted, parent: Node) -> Control:

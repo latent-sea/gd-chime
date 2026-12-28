@@ -178,9 +178,12 @@ static func tell_lines(on: Control, parts: Array[RID], lines: Array) -> Array[RI
 	# one more for each line it has no part for
 	while told.size() < lines.size():
 		told.append(DisplayServer.accessibility_create_sub_element(on.get_accessibility_element(), DisplayServer.ROLE_STATIC_TEXT))
-	# and those over let go
-	while told.size() > lines.size():
-		DisplayServer.accessibility_free_element(told.pop_back())
+	# and those over let go, once this telling is done: the engine lets go of none during it, and a reader kept them (T-1028)
+	var over: Array = told.slice(lines.size())
+	if not over.is_empty():
+		told.resize(lines.size())
+		(func() -> void: over.filter(DisplayServer.accessibility_has_element).map(DisplayServer.accessibility_free_element)).call_deferred()
+		on.queue_accessibility_update.call_deferred()
 	# each line, its words the part's value, as the engine tells a label's
 	for at: int in lines.size():
 		DisplayServer.accessibility_update_set_role(told[at], DisplayServer.ROLE_STATIC_TEXT)
