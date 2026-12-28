@@ -5,6 +5,7 @@ const Motion := preload("motion.gd")
 const ActionControl := preload("action_control.gd")
 const Feedback := preload("theme_feedback.gd")
 const Look := preload("look.gd")
+const Said := preload("said.gd")
 
 ## The application's notifications: short messages that arrive, stay for a
 ## time the look gives, and leave, one showing at a time and the rest
@@ -47,6 +48,9 @@ const Look := preload("look.gd")
 ## for it is sounds.gd's, which listens there. The notifications standing
 ## are a value (value.gd), set as they change, arriving or leaving.
 ##
+## A SCREEN READER IS TOLD EACH AS IT COMES TO SHOW (said.gd): it rises by
+## itself, where no reader is. One waiting its turn is said in its turn.
+##
 ## Deliberately absent: a notification that stays until dismissed, more
 ## than one offer, and a limit on how many may wait - each waiting is
 ## shown in its turn, and a burst is the application's to fold
@@ -63,6 +67,7 @@ var _commands: Commands
 var _under: Node  # what this stands under, whose look says how long one stays
 var _standing := value([])  # each {id, words, offer, payload, left - the seconds it has still to stay}, oldest first
 var _last_id: int = 0
+var _told_id: int = 0  # the last one a screen reader was told of
 var _trays: Array[Node] = []  # every tray standing in the tree, each put here by its mark (tray_stand.gd)
 
 
@@ -84,8 +89,17 @@ func notify(words: Phrase, offer: StringName = &"", payload: Dictionary = {}) ->
 			push_error("\"%s\" is too long for the tray: a notification runs to the look's lines, and these scroll within their room" % str(words))
 	_last_id += 1
 	_standing.set_value(_standing.read() + [{"id": _last_id, "words": words, "offer": offer, "payload": payload, "left": Look.wearer(_under).get_theme_constant(Feedback.STAYS, Motion.TYPE) / 1000.0}])
+	_say()
 	strike(region, ARRIVED)
 	return _last_id
+
+
+## The one showing, told to a screen reader once.
+func _say() -> void:
+	var standing: Array = _standing.read()
+	if not standing.is_empty() and standing[0]["id"] != _told_id:
+		_told_id = standing[0]["id"]
+		Said.say(_under, str(standing[0]["words"]))
 
 
 ## A tray standing, as it enters the tree.
@@ -155,3 +169,4 @@ func _leave(goes: Callable) -> void:
 	var kept: Array = _standing.read().filter(func(one: Dictionary) -> bool: return not goes.call(one))
 	if kept.size() != _standing.read().size():
 		_standing.set_value(kept)
+		_say()
