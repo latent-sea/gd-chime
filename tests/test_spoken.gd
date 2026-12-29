@@ -14,7 +14,8 @@ extends SceneTree
 ## by the engine; a drawing says the lines it was given for the value it draws,
 ## and one given none says nothing; what is put in is internal, so a walk of the pieces never meets it;
 ## a press's words are left to its name, its label told to no reader, while words standing alone and a figure the name leaves
-## out keep theirs;
+## out keep theirs; a word made to break between its letters is told without the breaks, alone, in a press or in a drawing's lines, and one
+## with none is left to the engine;
 ## and with no reader running a frame shown or hidden describes nothing.
 ##
 ## The engine's own fault this goes round is seen only from a reader's side: the
@@ -37,6 +38,7 @@ func _initialize() -> void:
 	await _verdict.states(_a_plan_does_so_too)
 	await _verdict.states(_a_drawing_says_the_words_it_was_given_for_what_it_draws_now)
 	await _verdict.states(_a_press_s_words_are_told_once)
+	await _verdict.states(_a_word_made_to_break_is_told_whole)
 	await _verdict.states(_with_no_reader_a_frame_shown_describes_nothing)
 	quit(_verdict.deliver(get_script()))
 
@@ -154,6 +156,26 @@ func _a_press_s_words_are_told_once() -> void:
 	_verdict.check(closed and not ticking and _left_out(one.call(clock)), "a label whose words come to be left out of its press's name is told again, and left to the name once it says them: %s %s" % [closed, ticking])
 	_verdict.check([["5", "15"], ["5", "1.5"], ["41", "0:41"], ["5", "-5"], ["Page", "Pages"], ["(i)", "The (i)"], ["Open", "Open, Open"]].map(func(pair: Array) -> int: return Spoken.times(pair[0], pair[1])) == [0, 0, 0, 0, 0, 1, 2],
 		"words stand whole in a name, or not at all")
+	host.free()
+	made.done()
+
+
+func _a_word_made_to_break_is_told_whole() -> void:
+	var made := Fixture.new(root)
+	var host := Control.new()
+	root.add_child(host)
+	var name := made.ui.local("Kadin")
+	var label: Label = made.ui.build(made.ui.text(made.ui.bound(func() -> String: return name.read()), Themes.WORDS), host).find_children("*", "Label", true, false)[0]
+	await process_frame
+	label.get_parent()._notification(Node.NOTIFICATION_ACCESSIBILITY_UPDATE)
+	await process_frame
+	var plain: bool = label.get_script() == null
+	name.set_value(Spoken.MARK.join("Kadin".split("")))
+	await process_frame
+	label.get_parent()._notification(Node.NOTIFICATION_ACCESSIBILITY_UPDATE)
+	await process_frame
+	_verdict.check(plain and label.get_script() == Spoken.Unsaid and label.text.length() == 9, "a word with breaks is told by a label that leaves them out, and drawn as it was; one with none is left to the engine: %s, %s" % [plain, label.get_script()])
+	_verdict.check(not Spoken.is_said(label), "and standing alone it is still told")
 	host.free()
 	made.done()
 

@@ -21,7 +21,7 @@ const ByKeys := preload("by_keys.gd")
 ## the page last moved to the next with further to go, and up goes back from it
 ## the same way; the focus moved, or that page gone, it is the first again.
 ##
-## HOW FAR: a room of it, less what its plan holds over the top and one
+## HOW FAR: a room of it, less what its plan holds over the top and the foot and one
 ## arrow's step, so the last line read is still there to read on from; Home
 ## and End to its ends. A key held repeats. The stick, held over, moves it all
 ## the while, faster the further it is pushed. The focus stays where it was, and
@@ -54,7 +54,7 @@ static func scrolled(event: InputEvent, layer: Node) -> bool:
 		if event.is_action(action, true):
 			return _moved(layer, signf(ROOMS[action]), func(page: Control, bar: ScrollBar) -> float:
 				var step: float = page.get_theme_constant(&"step", SCROLL_LOOK) if page is ScrollContainer else maxf(bar.custom_step, 0.0)
-				return ROOMS[action] * maxf(bar.page - _held_over(page) - step, 1.0))
+				return ROOMS[action] * maxf(bar.page - _held(page) - step, 1.0))
 	return false
 
 
@@ -134,13 +134,16 @@ static func _down_of(page: Control) -> ScrollBar:
 	return page.get_v_scroll_bar() if page is ScrollContainer else page.bars()[0]
 
 
-## How far down a page's room is covered by the pieces its plan holds at the top.
-static func _held_over(page: Control) -> float:
-	var held: Array = [] if page is ScrollContainer else page.laid().get("held", [])
+## How much of a page's room is covered by the pieces its plan holds as it moves down: over its top, and at its foot.
+static func _held(page: Control) -> float:
+	if page is ScrollContainer:
+		return 0.0
+	var held: Array = page.laid().get("held", [])
+	var foot := ByKeys.foot_of(page)
 	var covered := 0.0
-	# each piece held as the page moves down, and shown
+	# each piece held as the page moves down, and shown, but those of the foot
 	for at: int in held.size():
 		var piece: Control = page.pieces()[at]
-		if held[at].y > 0.0 and piece.visible:
+		if held[at].y > 0.0 and piece.visible and (foot == 0.0 or piece.position.y < _down_of(page).page - foot - 0.5):
 			covered = maxf(covered, piece.get_rect().end.y)
-	return covered
+	return covered + foot

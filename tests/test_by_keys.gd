@@ -16,7 +16,7 @@ extends SceneTree
 ## what it is about in a mark's place, and told again as that moves; and breaks put between a word's letters are not
 ## told (spoken.gd). A focus freed as the key that left it where it was is taken raises nothing (by_keys.gd). A field
 ## is called what its line does. Page down moves a page by its room less
-## what is held over its top and an arrow's step, and again while held, End to
+## what is held over its top and at its foot and an arrow's step, and again while held, End to
 ## its foot, Page up and Home back; Home in a line typed into is the line's; and
 ## a page asked to be left still stays; a page at its end, Page down moves the
 ## next on the screen and Page up comes back the same way, the focus on either's
@@ -48,6 +48,7 @@ func _init() -> void:
 	await _verdict.states(_a_press_is_called_what_it_shows_or_what_it_does_and_what_that_is_about)
 	await _verdict.states(_a_press_setting_a_local_is_called_its_words_or_for_a_mark_what_it_is_about)
 	await _verdict.states(_page_keys_move_a_page_by_what_it_shows_and_leave_a_line_and_a_page_left_still_alone)
+	await _verdict.states(_what_is_held_at_the_foot_is_no_room_to_read_by)
 	await _verdict.states(_at_a_page_s_end_the_next_is_moved_by_keys_and_by_a_pad_s_stick)
 	await _verdict.states(_a_page_of_no_height_is_passed_over)
 	await _verdict.states(_a_scroll_down_is_a_page)
@@ -206,6 +207,44 @@ func _page_keys_move_a_page_by_what_it_shows_and_leave_a_line_and_a_page_left_st
 	await process_frame
 	_verdict.check(bar.value == 460.0, "a page asked to be left still stays: %s" % bar.value)
 	ByKeys.left_still.erase(&"app")
+	made.done()
+
+
+## A page of 2000 in a window of 400, 50 of it held over its top and its last 100 held at its foot, a ground and a press on that:
+## 250 are left to read by, so Page down goes 210, less the look's step of 40; and a press walked to that stands behind the
+## foot is brought up clear of it, one that stands in the foot moving nothing.
+func _what_is_held_at_the_foot_is_no_room_to_read_by() -> void:
+	var made := Fixture.new(root, {&"goes": "Go"})
+	made.answer([&"goes"])
+	var ui := made.ui
+	var plan := func(room: Vector2, _on: Control) -> Dictionary:
+		return {"rects": [Rect2(0, 0, room.x, 2000), Rect2(0, 310, 60, 40), Rect2(0, 0, room.x, 50), Rect2(0, 300, room.x, 100), Rect2(0, 330, 60, 40)], "types": [0, 0, 0, 0, 0], "size": Vector2(room.x, 2000),
+			"held": [Vector2.ZERO, Vector2.ZERO, Vector2.DOWN, Vector2.ONE, Vector2.ONE]}
+	var press := func(named: StringName) -> Desc: return ui.pressable(&"goes", {}, [ui.text("Go")]).named(named)
+	ui.start(ui.app(&"app", [ui.planned([ui.surface(Themes.SURFACE), press.call(&"behind"), ui.surface(Themes.SURFACE), ui.surface(Themes.SURFACE), press.call(&"in it")], plan, &"Planned").named(&"page").grow()]))
+	await process_frame
+	await process_frame
+	var page: Control = ui.node_named(&"page")
+	var bar: ScrollBar = page.bars()[0]
+	root.push_input(_key(KEY_PAGEDOWN))
+	await process_frame
+	_verdict.check(bar.value == 210.0, "Page down goes on by the room between what is held, less a step: %s" % bar.value)
+	bar.value = 0.0
+	await process_frame
+	ByKeys.told = true
+	ByKeys.hears(_key(KEY_TAB), root)
+	var stood: Array = []
+	# each press walked to, as an easel says it is, and where the page then stands
+	for named: StringName in [&"in it", &"behind"]:
+		var to: Control = ui.node_named(named)
+		to.grab_focus()
+		ByKeys.follow(to, Rect2(Vector2.ZERO, to.size))
+		await process_frame
+		await process_frame
+		stood.append(bar.value)
+	var ends: float = (ui.node_named(&"behind") as Control).get_global_rect().end.y - page.global_position.y
+	_verdict.check(stood[0] == 0.0 and stood[1] > 0.0 and ends <= 300.0, "a press walked to behind the foot is brought up clear of it, and one in it moves nothing: %s, ending at %s" % [stood, ends])
+	ByKeys.told = false
 	made.done()
 
 

@@ -21,7 +21,7 @@ extends RefCounted
 ## A PAGE FOLLOWS THE FOCUS WALKED TO (follow), and the focus a key walked
 ## leaves where it was, once the key is taken: each planned piece
 ## (planned.gd) holding it is scrolled as little as brings it whole into the
-## room, clear of what is held over that room's top and left, the innermost
+## room, clear of what is held over that room's top, left and foot, the innermost
 ## first and each outer one once the last has been laid. The engine's own
 ## scrolls follow the focus by themselves (scroll.gd). A page can ask to be
 ## left where it is, by its place's name (left_still).
@@ -105,17 +105,32 @@ static func _brought(holder: Control, on: Control, part: Rect2) -> bool:
 	var to_holder := holder.get_global_transform().affine_inverse() * on.get_global_transform()
 	var seen: Rect2 = to_holder * part
 	var clear := _covered(holder, on)
+	var foot := foot_of(holder)
 	var moved := false
 	# down, then across: where it begins and ends against the room left clear on that axis
 	for axis: int in [Vector2.AXIS_Y, Vector2.AXIS_X]:
 		var bar: ScrollBar = bars[0] if axis == Vector2.AXIS_Y else bars[1]
 		if not bar.visible or clear[axis] < 0.0:
 			continue
-		var by := minf(seen.position[axis] - clear[axis], maxf(0.0, seen.end[axis] - bar.page))
+		var by := minf(seen.position[axis] - clear[axis], maxf(0.0, seen.end[axis] - bar.page + (foot if axis == Vector2.AXIS_Y else 0.0)))
 		if absf(by) > 0.5:
 			bar.value += by
 			moved = true
 	return moved
+
+
+## How much of the foot of `holder`'s room is covered by the pieces its plan holds there as the page moves down: from the highest
+## of those that end where the room does, but one that begins at its top too.
+static func foot_of(holder: Control) -> float:
+	var held: Array = holder.laid().get("held", [])
+	var room: float = holder.bars()[0].page
+	var foot := 0.0
+	# each piece held as the page moves down, and shown
+	for at: int in held.size():
+		var stands: Rect2 = holder.pieces()[at].get_rect()
+		if held[at].y > 0.0 and holder.pieces()[at].visible and stands.position.y > 0.5 and absf(stands.end.y - room) < 1.0:
+			foot = maxf(foot, room - stands.position.y)
+	return foot
 
 
 ## How far down and across `holder`'s room is covered by the pieces its plan holds still, and less than nothing on an axis that

@@ -62,7 +62,8 @@ extends RefCounted
 ## It must never say more than the screen does: a name is no place for a
 ## result the reader has not been shown.
 
-## A description a reader says nothing for: spaces of no width, one more each time up to MARKS, so never the last one again.
+## A description a reader says nothing for: spaces of no width, one more each time up to MARKS, so never the last one again. And
+## between a word's letters one is where it may break: drawn as nothing, and told to no reader, who might spell the word out by it.
 const MARK := "\u200b"
 const MARKS := 4
 ## What a frame is marked with while what it holds wears MARK.
@@ -74,10 +75,11 @@ static var _marks := 0  # how many times a frame has been marked
 static var _marked_last: Array = [-1, 0]  # the frame number one was last marked in, and which: what stands in it is marked with it
 
 
-## A label in a press, told to a reader only while the press's name does not say its words.
+## A label told without its words' breaks and, in a press, only while the press's name does not say its words.
 class Unsaid extends Label:
 	func _notification(what: int) -> void:
 		if what == NOTIFICATION_ACCESSIBILITY_UPDATE:
+			DisplayServer.accessibility_update_set_value(get_accessibility_element(), text.replace(MARK, ""))
 			DisplayServer.accessibility_update_set_flag(get_accessibility_element(), DisplayServer.FLAG_HIDDEN, Spoken.is_said(self) or not is_visible_in_tree())
 
 
@@ -104,8 +106,7 @@ static func named(on: Control, name: String, usable: bool, press: Callable) -> v
 
 ## What a control is called: the words it shows, after what it does where they hold no letter, or where it is told what that is `about`.
 static func name_of(on: Node, does: String, about: String) -> String:
-	# a word made to break between its letters has breaks no reader is to hear
-	var shown := ", ".join(words(on)).replace("\u200b", "")
+	var shown := ", ".join(words(on)).replace(MARK, "")
 	var lettered := shown.to_upper() != shown.to_lower()
 	if about == "" and (does == "" or lettered):
 		return shown
@@ -114,14 +115,15 @@ static func name_of(on: Node, does: String, about: String) -> String:
 	return does + (": " if about + shown != "" else "") + about + (", " if about != "" and shown != "" else "") + shown
 
 
-## What a label says left to the press it stands in, where it stands in one, while the press's name says it (is_said);
+## What a label says told without its breaks, and left to the press it stands in, if any, while the press's name says it (is_said);
 ## asked as whoever draws the label is told on NOTIFICATION_ACCESSIBILITY_UPDATE, so only while a reader runs. The press is
 ## told again with it: its words may have moved.
 static func once(label: Label) -> void:
 	var press := _press_of(label)
-	if press != null:
-		# once the engine has told every part, since it is going through them now
+	# once the engine has told every part, since it is going through them now
+	if press != null or label.text.contains(MARK) and label.get_script() == null:
 		_unsaid.call_deferred(label.get_instance_id())
+	if press != null:
 		press.queue_accessibility_update.call_deferred()
 
 
@@ -145,7 +147,7 @@ static func _press_of(label: Label) -> Node:
 ## Whether the press a label stands in says its words in its name now: more often than what it is about says them.
 static func is_said(label: Label) -> bool:
 	var press := _press_of(label)
-	var says := label.text.strip_edges().replace("\u200b", "")
+	var says := label.text.strip_edges().replace(MARK, "")
 	return press != null and says != "" and times(says, press.get_spoken()) > (times(says, press.get_about()) if press.has_method("get_about") else 0)
 
 
@@ -187,7 +189,7 @@ static func tell_lines(on: Control, parts: Array[RID], lines: Array) -> Array[RI
 	# each line, its words the part's value, as the engine tells a label's
 	for at: int in lines.size():
 		DisplayServer.accessibility_update_set_role(told[at], DisplayServer.ROLE_STATIC_TEXT)
-		DisplayServer.accessibility_update_set_value(told[at], lines[at])
+		DisplayServer.accessibility_update_set_value(told[at], lines[at].replace(MARK, ""))
 		# MARK with the rest of the page as it is shown, or a line built while it was hidden is not known (frame_told)
 		DisplayServer.accessibility_update_set_description(told[at], on.accessibility_description)
 	return told
