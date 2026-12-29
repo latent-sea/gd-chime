@@ -5,9 +5,9 @@ const PlannedBars := preload("components/primitives/planned_bars.gd")
 const Touch := preload("touch.gd")
 const WholeBorder := preload("whole_border.gd")
 const Spoken := preload("spoken.gd")
+const PlannedWalk := preload("planned_walk.gd")
 ## The group every planned is in, so one laying out never reaches into another's words: those are its own plan's.
 const PLANNED := &"gd_chime_planned"
-
 ## Pieces laid where a plan puts them in the room this is given, at the type sizes it gives them: a screen that works out
 ## its own giving way - every length its own rule's, tried step by step until the screen fits (the templates of
 ## design/ui/layout) - standing on the floor like any other, its pieces pressed, focused and gone back from as theirs are.
@@ -33,7 +33,7 @@ const PLANNED := &"gd_chime_planned"
 ## (planned_bars.gd). The arrows step by the look's `step`; a wheel steps the same, and a finger pans it (touch.gd).
 ## A FINGER ON A BAR IS THE BAR'S (touch.gd HOLDS): its thumb drags alone, never panned, so a list let go stays there.
 ## ITS LEAST IS WHAT IT IS BUILT WITH, nothing unless a height of its own is given - a bar's: what does not fit scrolls
-## inside it. It clips what it holds only while it scrolls, so a ground may reach past it.
+## inside it. It clips what it holds only while it scrolls, so a ground may reach past it. THE ARROWS WALK WHAT IT HOLDS (planned_walk.gd).
 ##
 ## IT STANDS WITH THE FLOOR'S OWN MACHINERY, not among the components, as fitted_text.gd does: it sets the size words are
 ## drawn at, which a component never does (convention_lint.py), and only as its plan says.
@@ -78,6 +78,7 @@ func _init(ui: RefCounted, plan: Callable, look: StringName, least: Vector2) -> 
 		bar.size_flags_vertical = Control.SIZE_FILL
 		bar.add_to_group(Touch.HOLDS)
 		add_child(bar, false, Node.INTERNAL_MODE_BACK)
+	add_child(PlannedWalk.new(self), false, Node.INTERNAL_MODE_BACK)
 	add_child(_corner, false, Node.INTERNAL_MODE_BACK)
 	_down.value_changed.connect(_scrolled)
 	_across.value_changed.connect(_scrolled)
@@ -98,9 +99,8 @@ func _get_minimum_size() -> Vector2:
 ## The pieces it lays, in the plan's order: every child but its bars.
 func pieces() -> Array[Control]:
 	var held: Array[Control] = []
-	# the children added by the builder, which are the pieces; the bars are internal
-	for child: Node in get_children():
-		held.append(child as Control)
+	# the children added by the builder, which are the pieces; the bars and the walk are internal
+	held.assign(get_children())
 	return held
 
 

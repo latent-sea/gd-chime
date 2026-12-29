@@ -31,6 +31,8 @@ extends SceneTree
 ## nothing plays and the bus is muted, and the volume is set on the bus; ten
 ## presses in one frame are one sound; the volume takes the payload a
 ## settings choice carries, so a choice of levels sets it through the door;
+## a moment of the application's own, by the bell it rings, plays the look's
+## sound for it, and a notification arriving in that frame adds none;
 ## a notification arriving plays its sound, taking the focus from nothing,
 ## and leaving plays none; and a sound asked for is sounding until the voice
 ## and the mixer have let it go.
@@ -99,6 +101,7 @@ func _init() -> void:
 	await _verdict.states(_ten_presses_in_one_frame_are_one_sound)
 	await _verdict.states(_a_choice_of_volume_levels_sets_the_volume_through_the_door)
 	await _verdict.states(_a_notification_arriving_plays_the_look_s_sound_and_leaving_plays_none)
+	await _verdict.states(_a_moment_of_the_application_s_own_plays_its_sound_in_the_place_of_the_notification_that_says_it)
 	await _verdict.states(_a_look_that_sets_none_chimes_with_the_floor_s_placeholder)
 	await _verdict.states(_a_sound_asked_for_is_sounding_until_the_mixer_has_let_it_go)
 	root.theme = null
@@ -475,6 +478,32 @@ func _a_notification_arriving_plays_the_look_s_sound_and_leaving_plays_none() ->
 	(heard["made"] as Fixture).commands.dispatch(Chimes.GLOBAL, Notifications.DISMISSES, {"notice": id})
 	await _a_frame_passes()
 	_verdict.check(notifications.get_standing().is_empty() and _since(heard, mark) == [], "sent away, it is gone and sounds nothing: %s" % [_since(heard, mark)])
+	_done(heard)
+
+
+## An application has moments the framework cannot know - an answer come, a sum paid - each a bell of its own hung by its model.
+## The words that say what one means often arrive with it, and two sounds at once would say neither.
+func _a_moment_of_the_application_s_own_plays_its_sound_in_the_place_of_the_notification_that_says_it() -> void:
+	const PAID := &"paid"
+	var heard := _heard({})
+	var ui: Variant = heard["made"].ui
+	(heard["made"] as Fixture).actions.declare_all({Notifications.DISMISSES: ["dismiss"]})
+	ui.start(ui.app(&"app", [NotificationTray.make(ui, heard["notifications"])]))
+	LookSounds.set_sound(heard["look"], PAID, _wav(60))
+	(heard["model"] as Grudging).register_bell(PAID)
+	await _a_frame_passes()
+	var mark := _how_many(heard)
+	(heard["model"] as Grudging).strike(Chimes.GLOBAL, PAID)
+	_verdict.check(_since(heard, mark).is_empty(), "not asked to, it hears nothing of the application's own: %s" % [_since(heard, mark)])
+	(heard["sounds"] as Sounds).rings_for([PAID])
+	await _a_frame_passes()
+	(heard["model"] as Grudging).strike(Chimes.GLOBAL, PAID)
+	(heard["notifications"] as Notifications).notify(Phrase.of("paid"))
+	_verdict.check(_since(heard, mark) == [PAID], "asked to, it plays the look's sound for it, and none for the notification that says it: %s" % [_since(heard, mark)])
+	await _a_frame_passes()
+	mark = _how_many(heard)
+	(heard["notifications"] as Notifications).notify(Phrase.of("something else"))
+	_verdict.check(_since(heard, mark) == [Sounds.NOTIFIED], "a notification in another frame plays its own: %s" % [_since(heard, mark)])
 	_done(heard)
 
 

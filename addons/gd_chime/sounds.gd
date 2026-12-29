@@ -54,6 +54,9 @@ const Reads := preload("reads.gd")
 ## A NOTIFICATION ARRIVING is a moment of its own, NOTIFIED, heard on the bell
 ## of the notifications (notifications.gd), which are built before this.
 ##
+## THE APPLICATION'S OWN MOMENTS, an answer come or a sum paid, are bells its models ring (rings_for), each heard as the
+## look's sound of that name; the notification that says one in the same frame adds no sound of its own.
+##
 ## THEY PLAY ON THE GAME'S BUS, the one the project names (sound_bus.gd), whose
 ## volume and mute are the game's and a player's choice. Muted is the bus
 ## muted AND nothing asked to play: either alone leaves sounds to arrive the
@@ -91,6 +94,7 @@ var _next: int = 0  # the voice the next sound is asked of, round by round
 var _played: Array = []
 var _mixing: Array[WeakRef] = []  # each playback asked for, held weakly: gone once the voice and the mixer have let it go
 var _sounded: Dictionary = {}  # moment -> the frame it last sounded on
+var _own: Array[StringName] = []  # the application's own moments
 var _glowing: StringName = &""  # the action that glowed when the prompts last moved
 var _top: Array[StringName] = []  # the layer that took input when the driver last moved
 var _path: Array = []  # the app's path when the driver last moved
@@ -133,7 +137,16 @@ func heard(what: StringName) -> void:
 		FOCUS_MOVED when _arrived: _play(FOCUS_MOVED, _style_now())
 		HOVERED: _play(HOVERED, &"")
 		Driver.NAVIGATED: _moved()
-		Notifications.ARRIVED: _play(NOTIFIED, &"")
+		Notifications.ARRIVED when not _own.any(func(own: StringName) -> bool: return _sounded.get(own) == Engine.get_process_frames()): _play(NOTIFIED, &"")
+		_ when what in _own: _play(what, &"")
+
+
+## The application's own moments listened for from now on, each by the name of its bell and of the look's sound for it.
+func rings_for(moments: Array[StringName]) -> void:
+	_own = moments
+	# each of them
+	for moment: StringName in moments:
+		listen_to(Chimes.GLOBAL, moment)
 
 
 ## Every sound it asked for, as [moment, style], newest last.
