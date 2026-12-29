@@ -33,7 +33,10 @@ const GridColumns := preload("grid_columns.gd")
 ## the least a column is the look's constant each use names under the type
 ## Columns, in base pixels - none named, the widest part's least - and at
 ## most `most` of them: clamp(floor((room + gap) / (least + gap)), 1,
-## most), the count grid_columns.gd gives. BALANCED, the fewest columns
+## most), the count grid_columns.gd gives. IN A ROOM NARROWER THAN THAT LEAST
+## the one column takes the room, never under its parts' own least, as CSS's
+## minmax(min(least, 100%), 1fr): so the least never cuts a page's edge off.
+## BALANCED, the fewest columns
 ## that make the same rows, so ten that fit six across stand five and five.
 ## SHARING THE HEIGHT, its rows share what is left down when every one fits
 ## at its least, and otherwise each is its least and the page scrolls
@@ -99,9 +102,9 @@ static func across(parts: int, fit: int, most: int, balanced: bool) -> int:
 	return ceili(float(parts) / ceili(float(parts) / count))
 
 
-## The least it needs across: its parts', and wrapping in columns, one column.
+## The least it needs across: its parts', and wrapping by a style's least_column, one column.
 func _get_minimum_size() -> Vector2:
-	return super().max(_vector(_least_column, 0.0))
+	return super().max(_vector(0.0 if _as_columns else _least_column, 0.0))
 
 
 ## Put a part in, with the facts that size it: a most named by a look's

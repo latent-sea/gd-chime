@@ -6,7 +6,7 @@ extends SceneTree
 ## the use names, and never under the widest part's least, so no part is
 ## wider than its column; none named, the widest part's least; balanced,
 ## the fewest columns that make the same rows; every part a column wide,
-## the columns filling the room; its least one column, whatever room it is
+## the columns filling the room; its least one column of its parts', whatever room it is
 ## given; and rows that share the height share what is left when every one
 ## fits at its least, and stand at their least when they do not.
 ##
@@ -172,7 +172,10 @@ func _its_least_is_one_column_whatever_room_it_is_given() -> void:
 		columns.get_parent().size.x = room
 		await _a_frame_passes()
 		leasts.append(columns.get_combined_minimum_size().x)
-	_verdict.check(leasts.all(func(least: float) -> bool: return is_equal_approx(least, CARD)), "its least across is one column of the least named, under parts that need less, at every room it is given: %s" % [leasts])
+	_verdict.check(leasts.all(func(least: float) -> bool: return is_equal_approx(least, 60.0)), "its least across is one column of its widest part's least, never the least named, at every room it is given: %s" % [leasts])
+	columns.get_parent().size.x = CARD - 100.0
+	await _a_frame_passes()
+	_verdict.check(_across(columns) == 1 and columns.get_children().all(func(part: Control) -> bool: return absf(part.size.x - (CARD - 100.0)) < 1.0), "in a room narrower than the least named, one column as wide as the room, so nothing stands past its edge: %d across, %s" % [_across(columns), columns.get_children().map(func(part: Control) -> float: return part.size.x)])
 	columns.get_parent().free()
 
 
