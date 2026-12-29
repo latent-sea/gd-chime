@@ -83,18 +83,14 @@ const Spoken := preload("spoken.gd")
 ## does without being one of the controls it happens to: the pointer arriving,
 ## focus starting to show, and a press landing. They are named here, where the
 ## moments are, and rung by the level that holds the chimes, which this does
-## not - face.gd. A press rings AFTER the control has done what a press does,
-## so whatever a press dispatched has already run and been answered by the time
-## the moment sounds, and the control's own answer can be read. A HELD PRESS
-## THAT REPEATS RINGS ONCE, as it lands: the repeats are the same hand still
-## down, and a moment per repeat would make a held button tick.
+## not - face.gd. A press rings AFTER the control has done what a press does, so whatever a press dispatched has already
+## run and been answered by the time the moment sounds, and the control's own answer can be read. A HELD PRESS THAT
+## REPEATS RINGS ONCE, as it lands: the repeats are the same hand still down, and a moment per repeat would make it tick.
 ##
 ## WHICH CONTROL A PRESS LANDED ON is kept here, because a bell carries nothing
-## and where the focus is is not the answer: a control built to take no focus is
-## pressed without ever holding it, and a press with the pointer reaches one the
-## focus never touches. It is one control at a time for the whole application -
-## there is one hand - and it is held WEAKLY, so a screen freed since is not
-## kept alive by having been pressed.
+## and where the focus is is not the answer: a control built to take no focus is pressed without ever holding it, and a
+## press with the pointer reaches one the focus never touches. It is one control at a time for the whole application -
+## there is one hand - and it is held WEAKLY, so a screen freed since is not kept alive by having been pressed.
 ##
 ## Deliberately absent, each a pure addition: the right button, double clicks,
 ## a repeat that pauses while the pointer is off the control or speeds up the longer
@@ -188,7 +184,11 @@ func _press(down: bool) -> void:
 		_repeat_left = _repeat_wait
 		set_process_internal(true)
 	# what the control does, and THEN the moment, at once or once a slow one's dim is drawn (slow_presses.gd)
-	SlowPresses.press(self, func() -> void: pressed(); _pressed_on = weakref(self); _ring(PRESSED))
+	SlowPresses.press(self, func() -> void: takes_press(); _pressed_on = weakref(self); _ring(PRESSED))
+
+
+## A hand's press landing, each once however long it is held: what the control does. Extended to note how it stood first.
+func takes_press() -> void: pressed()
 
 
 ## A frame of a held press: pressed again each time the count runs out.

@@ -33,9 +33,10 @@ const Reads := preload("reads.gd")
 ## moment: the application's own first move would click, and so would every
 ## console line and every dispatch a model makes for itself. The press moment is
 ## the one the interaction layer rings, and whether it was refused is that
-## press's own answer - the door refusing a control that cannot be used, or the
-## refusal the model gave once told - so a refused press plays the refused sound
-## and no other. Ten presses in a frame are one: one per moment per frame.
+## press's own answer - the door refusing a control that could not be used as the
+## hand landed, or the refusal the model gave once told - so a refused press
+## plays the refused sound and no other, and one that was taken plays the press
+## sound though its own work has left the control unusable. Ten presses in a frame are one: one per moment per frame.
 ##
 ## WHAT IT ASKED TO PLAY IS THE OBSERVABLE: get_played(), every [moment, style]
 ## it asked for, newest last and bounded, the style being the one the sound was
@@ -147,12 +148,12 @@ func is_sounding() -> bool:
 	return not _mixing.is_empty()
 
 
-## A press landing, read off the control it landed on: the door refusing it, or
+## A press landing, read off the control it landed on: the door having refused it, or
 ## the refusal the model gave once told, is the refused sound, and anything
 ## else the press sound. A local press asks no door and is never refused.
 func _pressed() -> void:
 	var on := Interaction.get_pressed()
-	var refused: bool = on is ActionControl and (not (on as ActionControl).is_usable() or (on as ActionControl).get_refusal() != null)
+	var refused: bool = on is ActionControl and (on as ActionControl).was_refused()
 	_play(REFUSED if refused else PRESSED, on.theme_type_variation)
 
 

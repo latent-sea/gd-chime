@@ -17,7 +17,9 @@ extends SceneTree
 ##
 ## Proved here: a hand's press plays the look's press sound and a press the
 ## door refused, or the model refused once told, plays the refused sound and
-## not the press sound; a mouse press on a control that takes no focus plays
+## not the press sound; a press that is taken and shuts itself as it works, as
+## one that sends something and waits does, plays the press sound, and pressed
+## again while it is shut the refused one; a mouse press on a control that takes no focus plays
 ## its own style's sound, the focus being on another control; a local press,
 ## which runs no command, plays the same press sound; NO COMMAND is a press -
 ## the application's first move at startup is silent, and so is a dispatch no
@@ -57,6 +59,7 @@ const LOUD := &"Loud"
 const PRESS := &"presses"
 const QUIET := &"stays_put"
 const LATE := &"tries_anyway"
+const ONCE := &"sends_and_waits"
 
 
 var _verdict := Verdict.new()
@@ -70,8 +73,11 @@ var _over: StringName  # the pop-up raised and lowered, named by the builder
 ## can be seen.
 class Grudging extends Fixture.Model:
 	var refuses_when_told: StringName = &""
+	var shuts_once_told: StringName = &""  # an action taken, and refused at the door from then on
 
 	func told(action: StringName, payload: Dictionary) -> Phrase:
+		if action == shuts_once_told:
+			refuse(action, Phrase.of("on its way"))
 		return Phrase.of("not like that") if action == refuses_when_told else super(action, payload)
 
 
@@ -81,6 +87,7 @@ func _init() -> void:
 	root.size = Vector2i(400, 400)
 	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
 	await _verdict.states(_a_press_plays_the_look_s_press_sound_and_a_refused_press_its_refused_one)
+	await _verdict.states(_a_press_taken_that_shuts_itself_plays_the_press_sound)
 	await _verdict.states(_a_mouse_press_on_a_control_that_takes_no_focus_plays_its_own_style_s_sound)
 	await _verdict.states(_nothing_a_hand_did_not_press_plays_a_press_sound)
 	await _verdict.states(_a_local_press_plays_the_same_press_sound_though_no_command_ran)
@@ -520,6 +527,28 @@ func _a_sound_asked_for_is_sounding_until_the_mixer_has_let_it_go() -> void:
 	_verdict.check(not before, "nothing asked for, nothing is sounding")
 	_verdict.check(asked, "a sound asked for is sounding in the frame it is asked")
 	_verdict.check(not sounds.is_sounding(), "and it is sounding no longer once the voice and the mixer have let it go")
+	_done(heard)
+
+
+## A press that was taken is no refused one, though its own work leaves it unusable: a form sent closes itself, a
+## search begun waits on the answer. Whether it was refused is what the door said as the hand landed.
+func _a_press_taken_that_shuts_itself_plays_the_press_sound() -> void:
+	var heard := _heard({ONCE: "sends it"})
+	(heard["model"] as Grudging).shuts_once_told = ONCE
+	var ui: Variant = heard["made"].ui
+	ui.start(ui.app(&"app", [ui.pressable(ONCE, {}, [ui.text("send")], LOUD)]))
+	await _a_frame_passes()
+	_button(ONCE).grab_focus()
+	await _a_frame_passes()
+	var mark := _how_many(heard)
+	_accept()
+	await _a_frame_passes()
+	_verdict.check((heard["model"] as Fixture.Model).told_actions == [ONCE] and not _button(ONCE).is_usable(), "the press is taken, and shuts itself")
+	_verdict.check((heard["sounds"] as Sounds).get_played().slice(mark) == [[Sounds.PRESSED, LOUD]], "it plays its press sound: %s" % [(heard["sounds"] as Sounds).get_played().slice(mark)])
+	mark = _how_many(heard)
+	_accept()
+	await _a_frame_passes()
+	_verdict.check(_since(heard, mark) == [Sounds.REFUSED], "pressed again while it is shut, the refused one: %s" % [_since(heard, mark)])
 	_done(heard)
 
 

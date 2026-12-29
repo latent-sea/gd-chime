@@ -85,6 +85,7 @@ var register: Actions = null
 
 var _commands: Commands
 var _refusal: Phrase = null
+var _turned_away := false  # whether the last hand's press found it unusable
 var _place: Node  # the place this draws for, given as it is built
 
 
@@ -137,6 +138,18 @@ func listen(listening: Array) -> void:
 ## Whether it can be used right now: the door would not refuse the press.
 func is_usable() -> bool:
 	return get_reason() == null
+
+
+## A hand's press, whether it is turned away noted before it acts: a press that was taken often leaves its control
+## unusable - a form sent, a search begun - and asked afterwards it would look refused.
+func takes_press() -> void:
+	_turned_away = not is_usable()
+	super()
+
+
+## Whether the last hand's press was turned away, unusable as it landed, or refused by the model once told.
+func was_refused() -> bool:
+	return _turned_away or _refusal != null
 
 
 ## Why it cannot be used right now, or nothing while it can.
