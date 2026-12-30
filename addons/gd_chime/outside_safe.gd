@@ -152,8 +152,8 @@ static func _split_needlessly(label: Label) -> String:
 	var font := label.get_theme_font(&"font")
 	var room: float = floorf(label.size.x - label.get_theme_stylebox(&"normal").get_minimum_size().x)
 	var at := 0
-	# each piece a line may break after, its first letter and its last on two lines
-	for word: String in label.text.replace("-", " ").split(" "):
+	# each piece a line may break after, at a space, a hyphen or a dash, its first letter and its last on two lines
+	for word: String in label.text.replace("-", " ").replace("–", " ").split(" "):
 		if word != "" and not is_equal_approx(label.get_character_bounds(at).position.y, label.get_character_bounds(at + word.length() - 1).position.y) \
 				and font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size(&"font_size")).x <= room:
 			return word

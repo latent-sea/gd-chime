@@ -173,6 +173,15 @@ func _words_that_may_be_broken_stand_as_narrow_as_given_and_break_only_a_word_to
 	_verdict.check(OutsideSafe.squeezed(into).size() == 1, "a word broken that would stand whole on a line is found: %s" % [OutsideSafe.squeezed(into)])
 	into.free()
 	marked.done()
+	# a line ended at a dash breaks no word, as a score's two numbers
+	var scored := Fixture.new(root)
+	var beside := _host(Vector2(800, 600))
+	scored.ui.build(scored.ui.planned([scored.ui.text("won 8,450–7,750", Themes.WORDS).breaks().named(&"score")], func(_room: Vector2, _on: Control) -> Dictionary: return {"rects": [Rect2(0.0, 0.0, 240.0, 600.0)], "types": [0], "size": Vector2(240, 600)}, &"Planned"), beside)
+	await _a_frame_passes()
+	var score: Label = scored.ui.node_named(&"score").get_child(0)
+	_verdict.check(score.get_character_bounds(4).position.y < score.get_character_bounds(10).position.y and _wide(score, "8,450–7,750", 36) <= 240.0 and OutsideSafe.squeezed(beside).is_empty(), "a line ended at a dash is no word broken: %s, %s across" % [OutsideSafe.squeezed(beside), _wide(score, "8,450–7,750", 36)])
+	beside.free()
+	scored.done()
 
 
 func _a_line_starts_words_that_wrap_on_one_line_and_narrows_them_evenly() -> void:
