@@ -64,6 +64,7 @@ var _inking: Motion.Run = null  # its colour on the way from one kind's to anoth
 var _label := Label.new()
 var _content: Variant  # a phrase, a string of data, or a Bound reading either
 var _hides_empty: bool
+var may_break: bool  # whether a word too wide for a line may be broken between its letters, so that it asks no width of its own
 var _style: Variant  # a Theme name, or a Bound reading one
 var _reach: Array[float] = []  # how far its box draws past each edge, empty until worked out again
 var _measure := WordMeasure.new()  # its widest word and its one line, kept while the words, the font and its size stand
@@ -72,10 +73,11 @@ var _measure := WordMeasure.new()  # its widest word and its one line, kept whil
 var reach_count: int = 0
 
 
-func _init(chimes: Chimes, content: Variant, style: Variant, in_region: StringName, hides_empty: bool, wraps: bool = false) -> void:
+func _init(chimes: Chimes, content: Variant, style: Variant, in_region: StringName, hides_empty: bool, wraps: bool = false, breaks: bool = false) -> void:
 	super(chimes, [], in_region)
 	if wraps:
 		_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	may_break = breaks
 	_content = content
 	_style = style
 	_hides_empty = hides_empty
@@ -97,17 +99,17 @@ func get_text() -> String:
 	return _label.text
 
 
-## What the label needs, but across, for words that wrap, their widest word
+## What the label needs, but across, for words that may be broken (Desc.breaks), nothing, and for words that wrap, their widest word
 ## and the box they are set in: the label's own is a pixel, a letter to a
 ## line. Down, while the label is narrower than that - not yet placed - the
 ## words as tall as they stand at that width, never a letter to a line.
 func _get_minimum_size() -> Vector2:
 	var least := _label.get_minimum_size()
-	if _label.autowrap_mode == TextServer.AUTOWRAP_OFF:
+	if _label.autowrap_mode == TextServer.AUTOWRAP_OFF or may_break and _label.size.x >= 1.0:
 		return least
 	var box := _label.get_theme_stylebox(&"normal").get_minimum_size()
-	least.x = _measure.widest(_label, _label.get_theme_font_size(&"font_size")) + box.x
-	if _label.size.x < least.x and _label.text != "":
+	least.x = 0.0 if may_break else _measure.widest(_label, _label.get_theme_font_size(&"font_size")) + box.x
+	if (may_break or _label.size.x < least.x) and _label.text != "":
 		least.y = _measure.tall_at_widest(_label, _label.get_theme_font_size(&"font_size")) + box.y
 	return least
 
@@ -243,6 +245,6 @@ static func build(ui: RefCounted, desc: RefCounted, parent: Node) -> Control:
 	var content: Variant = ui.current_pressable().reason() if desc.kind == &"reason" else desc.props["content"]
 	# hidden while empty, as a reason is, unless described to hold its line then
 	var hides: bool = (desc.kind == &"reason" or desc.props["hides_empty"]) and not desc.props.has("holds_room")
-	var made: Control = ui.primitive(&"text").new(ui.chimes, content, desc.props["style"], ui.region(), hides, desc.kind == &"reason" or desc.props.get("wraps", false))
+	var made: Control = ui.primitive(&"text").new(ui.chimes, content, desc.props["style"], ui.region(), hides, desc.kind == &"reason" or desc.props.get("wraps", false), desc.props.get("breaks", false))
 	ui.attach(made, parent, desc.facts)
 	return made

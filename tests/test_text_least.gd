@@ -10,7 +10,9 @@ extends SceneTree
 ## look they need what its font needs; a reason is the same, and one built
 ## to hold its line keeps it while it is empty; and words fitted by their
 ## size step down to their floor kind as their room narrows, need what they
-## need at the floor wherever they stand, and are never cut.
+## need at the floor wherever they stand, and are never cut. Words that may
+## be broken (Desc.breaks) stand at whatever width they are given, a word
+## broken between its letters only where it has no line's room by itself.
 ##
 ## gd-chime. MIT licensed; see the LICENCE file at the root of this folder.
 ##
@@ -49,6 +51,7 @@ func _init() -> void:
 	await _verdict.states(_with_room_for_their_line_no_place_drops_their_last_word)
 	await _verdict.states(_given_less_than_their_widest_word_they_stand_at_it_and_never_break_a_word)
 	await _verdict.states(_built_with_no_width_yet_they_need_the_height_they_take_at_their_widest_word)
+	await _verdict.states(_words_that_may_be_broken_stand_as_narrow_as_given_and_break_only_a_word_too_wide_for_a_line)
 	await _verdict.states(_a_line_starts_words_that_wrap_on_one_line_and_narrows_them_evenly)
 	await _verdict.states(_said_again_with_the_same_widest_word_they_are_placed_again_at_their_new_line)
 	await _verdict.states(_dressed_in_another_look_they_need_what_its_font_needs)
@@ -140,6 +143,36 @@ func _given_less_than_their_widest_word_they_stand_at_it_and_never_break_a_word(
 	_verdict.check(OutsideSafe.squeezed(host).is_empty(), "and nothing finds a word of them broken across lines: %s" % [OutsideSafe.squeezed(host)])
 	host.free()
 	made.done()
+
+
+func _words_that_may_be_broken_stand_as_narrow_as_given_and_break_only_a_word_too_wide_for_a_line() -> void:
+	var broken := 0
+	# each room, from under half the widest word to room for them all
+	for wide: int in range(90, 700, 10):
+		var made := Fixture.new(root)
+		var host := _host(Vector2(800, 600))
+		var given := Rect2(0.0, 0.0, wide, 600.0)
+		made.ui.build(made.ui.planned([made.ui.text(SAID, Themes.WORDS).breaks().named(&"words")], func(_room: Vector2, _on: Control) -> Dictionary: return {"rects": [given], "types": [0], "size": given.size}, &"Planned"), host)
+		await _a_frame_passes()
+		var label: Label = made.ui.node_named(&"words").get_child(0)
+		var at := SAID.find(WIDEST)
+		var whole: bool = is_equal_approx(label.get_character_bounds(at).position.y, label.get_character_bounds(at + WIDEST.length() - 1).position.y)
+		broken += int(not whole)
+		_verdict.check(is_equal_approx(label.size.x, wide), "given %d across, they stand at it: %s" % [wide, label.size.x])
+		_verdict.check(whole == (_wide(label, WIDEST, 36) <= wide), "in %d the widest word, %s across, is broken only where it has no room by itself" % [wide, _wide(label, WIDEST, 36)])
+		_verdict.check(is_equal_approx(label.get_character_bounds(at).position.x, 0.0) or whole, "and one broken begins a line, never the end of another's: in %d it begins at %s" % [wide, label.get_character_bounds(at).position.x])
+		_verdict.check(OutsideSafe.squeezed(host).is_empty(), "and nothing is found wrong with them: %s" % [OutsideSafe.squeezed(host)])
+		host.free()
+		made.done()
+	_verdict.check(broken > 3 and broken < 61, "the widest word was seen broken and whole: broken in %d of 61" % broken)
+	# a mark in the word that lets a line break there, which breaks it where it would stand whole on the next
+	var marked := Fixture.new(root)
+	var into := _host(Vector2(800, 600))
+	marked.ui.build(marked.ui.planned([marked.ui.text("one un\u200bbreakable", Themes.WORDS).breaks()], func(_room: Vector2, _on: Control) -> Dictionary: return {"rects": [Rect2(0.0, 0.0, 240.0, 600.0)], "types": [0], "size": Vector2(240, 600)}, &"Planned"), into)
+	await _a_frame_passes()
+	_verdict.check(OutsideSafe.squeezed(into).size() == 1, "a word broken that would stand whole on a line is found: %s" % [OutsideSafe.squeezed(into)])
+	into.free()
+	marked.done()
 
 
 func _a_line_starts_words_that_wrap_on_one_line_and_narrows_them_evenly() -> void:

@@ -129,15 +129,36 @@ static func _moving(holder: Control) -> Array:
 
 ## Words that wrap, against their widest word and how many words they are:
 ## set narrower than the one, or in more lines than the other, a word is
-## broken across lines.
+## broken across lines. Words that may be broken (Desc.breaks) are held to
+## what that promises: none broken that would stand whole on a line.
 static func _judge_words(label: Label, findings: Array) -> void:
 	if label.text.strip_edges() == "":
+		return
+	if label.get_parent().get(&"may_break") == true:
+		var split := _split_needlessly(label)
+		if split != "":
+			findings.append([label, '"%s" breaks "%s" across lines, which would stand whole on one, at %s' % [label.text.substr(0, 60), split, label.get_path()]])
 		return
 	var measure := WordMeasure.new()
 	var font_size := label.get_theme_font_size(&"font_size")
 	var room: float = label.size.x - label.get_theme_stylebox(&"normal").get_minimum_size().x
 	if room + 0.5 < measure.widest(label, font_size) or label.get_line_count() > measure.words(label, font_size):
 		findings.append([label, '"%s" is set %d pixels wide in %d lines, where its widest word needs %d and it is %d words, so a word is broken across lines, at %s' % [label.text.substr(0, 60), roundi(room), label.get_line_count(), roundi(measure.widest(label, font_size)), measure.words(label, font_size), label.get_path()]])
+
+
+## The first word of the label's broken between its letters though it is no
+## wider than the label; "" for none. A line may break after a hyphen.
+static func _split_needlessly(label: Label) -> String:
+	var font := label.get_theme_font(&"font")
+	var room: float = floorf(label.size.x - label.get_theme_stylebox(&"normal").get_minimum_size().x)
+	var at := 0
+	# each piece a line may break after, its first letter and its last on two lines
+	for word: String in label.text.replace("-", " ").split(" "):
+		if word != "" and not is_equal_approx(label.get_character_bounds(at).position.y, label.get_character_bounds(at + word.length() - 1).position.y) \
+				and font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size(&"font_size")).x <= room:
+			return word
+		at += word.length() + 1
+	return ""
 
 
 ## The sentences of these findings, each [piece, sentence], in the order found.

@@ -65,8 +65,15 @@ func wraps() -> RefCounted:
 	return self
 
 
-## Words gone from the screen while they are empty, rather than standing as
-## a blank line of their own height.
+## Words that wrap, one wider by itself than their room broken between its letters rather than running out of it: a name typed by a
+## player, of any length. A word that fits a line is never broken: it goes whole to the next. As narrow as they are given, so whoever
+## lays them out gives them their width.
+func breaks() -> RefCounted:
+	props["breaks"] = true
+	return wraps()
+
+
+## Words gone from the screen while they are empty, rather than standing as a blank line of their own height.
 func hides_empty() -> RefCounted:
 	props["hides_empty"] = true
 	return self
@@ -79,10 +86,8 @@ func holds_room() -> RefCounted:
 	return self
 
 
-## Words drawn in their own kind where they fit, stepped down toward the
-## size of this smaller kind until they take no more than this many lines
-## at the width they are given, and never cut (fitted_text.gd): a name in a
-## narrow block.
+## Words drawn in their own kind where they fit, stepped down toward the size of this smaller kind until they take no
+## more than this many lines at the width they are given, and never cut (fitted_text.gd): a name in a narrow block.
 func fits_by_size(floor_kind: StringName, lines: int = 1) -> RefCounted:
 	kind = &"fitted_text"
 	props["floor_kind"] = floor_kind
@@ -90,24 +95,21 @@ func fits_by_size(floor_kind: StringName, lines: int = 1) -> RefCounted:
 	return self
 
 
-## A row whose parts stand one under another where its room cannot hold
-## them along it (by_room.gd): the row while it fits, else a column of the
-## same parts.
+## A row whose parts stand one under another where its room cannot hold them along it (by_room.gd): the row while it
+## fits, else a column of the same parts.
 func stacks() -> RefCounted:
 	kind = &"by_room"
 	props["stacks"] = true
 	return self
 
 
-## Columns standing as few as make the same rows (layout.gd): ten that fit
-## six across stand five and five.
+## Columns standing as few as make the same rows (layout.gd): ten that fit six across stand five and five.
 func balanced() -> RefCounted:
 	props["balanced"] = true
 	return self
 
 
-## Columns whose rows share the height left when every one fits at its
-## least (layout.gd, flex_lines.gd).
+## Columns whose rows share the height left when every one fits at its least (layout.gd, flex_lines.gd).
 func shares_height() -> RefCounted:
 	props["shares_height"] = true
 	return self
@@ -127,29 +129,25 @@ func keeps() -> RefCounted:
 	return self
 
 
-## A long list showing as many rows as its own height holds, rather than
-## asking for the height of all of them.
+## A long list showing as many rows as its own height holds, rather than asking for the height of all of them.
 func fits() -> RefCounted:
 	props["fits"] = true
 	return self
 
 
-## A line or an area that takes the focus as it is built, so the reader
-## types into it without reaching for it.
+## A line or an area that takes the focus as it is built, so the reader types into it without reaching for it.
 func takes_focus() -> RefCounted:
 	props["takes_focus"] = true
 	return self
 
 
-## A pop-up that blocks nothing beneath it - a panel, which the reader may
-## keep open while working under it.
+## A pop-up that blocks nothing beneath it - a panel, which the reader may keep open while working under it.
 func blocks_nothing() -> RefCounted:
 	props["blocks"] = false
 	return self
 
 
-## A pressable that is pressed again while held: after the wait, then
-## every interval, in seconds.
+## A pressable that is pressed again while held: after the wait, then every interval, in seconds.
 func repeats(wait: float, interval: float) -> RefCounted:
 	props["repeat"] = [wait, interval]
 	return self
@@ -169,12 +167,10 @@ func absent_when_refused() -> RefCounted:
 	return self
 
 
-## What a pressable's action is about, words or a bound value reading them, for
-## a screen reader alone: a picture's press is then "Open the book: Emma"
-## (spoken.gd). A local press has no action, so these are its name where it
-## shows a mark alone: "Next: Emma"; and a field that keeps a local has no
-## action either, so these words, plain ones, are its name. Nothing of
-## it is drawn.
+## What a pressable's action is about, words or a bound value reading them, for a screen reader alone: a picture's
+## press is then "Open the book: Emma" (spoken.gd). A local press has no action, so these are its name where it shows
+## a mark alone: "Next: Emma"; and a field that keeps a local has no action either, so these words, plain ones, are
+## its name. Nothing of it is drawn.
 func about(words: Variant) -> RefCounted:
 	props["about"] = words
 	return self
@@ -217,8 +213,7 @@ func arrives(kind: StringName) -> RefCounted:
 	return self
 
 
-## Where a press goes: the name of the place it moves the reader to, which
-## that place's move carries the payload to.
+## Where a press goes: the name of the place it moves the reader to, which that place's move carries the payload to.
 func goes_to(place: StringName) -> RefCounted:
 	props["goes_to"] = place
 	return self
@@ -237,8 +232,7 @@ func get_place() -> StringName:
 	return props["name"]
 
 
-## A name whoever builds this can find the node by afterwards, as an anchored
-## piece finds what it is attached to.
+## A name whoever builds this can find the node by afterwards, as an anchored piece finds what it is attached to.
 func named(id: StringName) -> RefCounted:
 	props["id"] = id
 	return self
