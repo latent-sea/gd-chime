@@ -154,19 +154,21 @@ func _a_list_shifting_under_the_finger_makes_its_drag_no_tap() -> void:
 			_done()
 	# a finger put down on a list still gliding, to stop it, which moves on under it past the slop: no tap, though the finger all but stands still
 	for glided: int in [20, 28]:
-		await _standing(Vector2i(1920, 400))
-		await _touched(true)
-		await _scrolled_to(400)
-		var under: Control = _row_in_the_middle()
-		# just inside the edge the row moves away from, so the finger is over it still as it lifts
-		var on_row := Vector2(under.get_global_rect().get_center().x, under.get_global_rect().position.y + 3.0)
-		await _touch(on_row, true)
-		_scroll.scroll_vertical += glided
-		await process_frame
-		var over: bool = under.get_global_rect().has_point(on_row + Vector2(0, 1))
-		await _drawn_on(on_row, [Vector2(0, 1)])
-		_verdict.check(over and _model.told_actions.is_empty(), "a finger landing on a list that glides %d on under it, moving 1 and lifted, presses nothing: over the row still %s, %s" % [glided, over, _model.told_actions])
-		_done()
+		# the finger moving 1, and not at all, as a quick touch sends no move (T-1132)
+		for moves: Array in [[Vector2(0, 1)], []]:
+			await _standing(Vector2i(1920, 400))
+			await _touched(true)
+			await _scrolled_to(400)
+			var under: Control = _row_in_the_middle()
+			# just inside the edge the row moves away from, so the finger is over it still as it lifts
+			var on_row := Vector2(under.get_global_rect().get_center().x, under.get_global_rect().position.y + 3.0)
+			await _touch(on_row, true)
+			_scroll.scroll_vertical += glided
+			await process_frame
+			var over: bool = under.get_global_rect().has_point(on_row + Vector2(0, moves.size()))
+			await _drawn_on(on_row, moves)
+			_verdict.check(over and _model.told_actions.is_empty(), "a finger landing on a list that glides %d on under it, moving %d and lifted, presses nothing: over the row still %s, %s" % [glided, moves.size(), over, _model.told_actions])
+			_done()
 	# a finger that lands and lifts in place, the list shifted a little under it: still a tap
 	await _standing(Vector2i(1920, 400))
 	await _touched(true)

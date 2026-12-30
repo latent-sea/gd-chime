@@ -74,7 +74,7 @@ const HELD := &"held"
 ## over the glass, in the canvas's pixels, since a row in a list that follows
 ## the finger moves with it, and on it the finger would seem to stand still;
 ## and on the control, since a list gliding on under a finger put down to stop
-## it was not tapped, however still the finger.
+## it was not tapped. Asked at the lift too: a quick touch sends no move.
 class Tap extends RefCounted:
 	var _down: bool = false  # whether a finger is down on the control and has not moved past the slop
 	var _from := Vector2.ZERO  # where it came down, on the canvas
@@ -89,16 +89,19 @@ class Tap extends RefCounted:
 		var click := event as InputEventMouseButton
 		if click == null:
 			# moving past the slop, it is a gesture, and no tap however it ends
-			var at: Vector2 = (event as InputEventMouse).position
-			_down = _down and maxf((on.get_global_transform() * at).distance_to(_from), at.distance_to(_from_on)) <= on.get_theme_constant(&"slop", TYPE)
+			_down = _down and _within(event as InputEventMouse, on)
 			return false
 		if click.button_index != MOUSE_BUTTON_LEFT:
 			return false
-		var tapped := _down and not click.pressed and Rect2(Vector2.ZERO, on.size).has_point(click.position)
+		var tapped := _down and not click.pressed and _within(click, on) and Rect2(Vector2.ZERO, on.size).has_point(click.position)
 		_down = click.pressed
 		_from = on.get_global_transform() * click.position
 		_from_on = click.position
 		return tapped
+
+	## Whether the finger, where `event` says it is, is within the slop of where it came down, over the glass and on `on`.
+	func _within(event: InputEventMouse, on: Control) -> bool:
+		return maxf((on.get_global_transform() * event.position).distance_to(_from), event.position.distance_to(_from_on)) <= on.get_theme_constant(&"slop", TYPE)
 
 
 var _down: bool = false  # whether the first finger is on the glass
