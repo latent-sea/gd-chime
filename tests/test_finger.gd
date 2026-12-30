@@ -41,6 +41,7 @@ func _init() -> void:
 	root.set_meta(Touch.PIXEL_UM, 100.0)
 	await process_frame
 	await _verdict.states(_a_finger_that_scrolls_the_list_presses_no_row)
+	await _verdict.states(_a_list_shifting_under_the_finger_makes_its_drag_no_tap)
 	await _verdict.states(_a_tap_presses_once_as_the_finger_lifts)
 	await _verdict.states(_the_mouse_the_keys_and_the_pad_press_as_before)
 	await _verdict.states(_let_go_moving_the_list_glides_on_the_clock_and_reduced_it_stops_dead)
@@ -106,6 +107,11 @@ func _touch(at: Vector2, down: bool) -> void:
 ## A finger drawn from a point of the canvas by these steps, a frame each; lifted if asked.
 func _drawn(at: Vector2, steps: Array, lifts: bool = true) -> void:
 	await _touch(at, true)
+	await _drawn_on(at, steps, lifts)
+
+
+## A finger already down at `at` drawn on from there, as _drawn draws it.
+func _drawn_on(at: Vector2, steps: Array, lifts: bool = true) -> void:
 	var now := at
 	# every step, one drag a frame, in the window's pixels
 	for step: Vector2 in steps:
@@ -125,6 +131,70 @@ func _a_finger_that_scrolls_the_list_presses_no_row() -> void:
 	_verdict.check(_model.told_actions.is_empty(), "a finger landing on a row and drawn up the list presses nothing: %s" % [_model.told_actions])
 	_verdict.check(_scroll.scroll_vertical >= 80, "and the list followed it: %d" % _scroll.scroll_vertical)
 	_done()
+
+
+## How far a finger has gone is its own way over the glass, whatever the row under it does (Touch.Tap): a row moving with
+## the finger, once the list follows it, would have it stand still, and the lift be a tap (T-1129).
+func _a_list_shifting_under_the_finger_makes_its_drag_no_tap() -> void:
+	# where the finger lands on the row, from its top: just outside it, in the room round it a touch reaches, and inside
+	for lands: float in [-3.0, 3.0, 20.0]:
+		# how far the list shifts under the finger as it lands, as one laid again does, one way and the other
+		for shift: int in [-12, -4, 0, 4, 12]:
+			await _standing(Vector2i(1920, 400))
+			await _touched(true)
+			await _scrolled_to(400)
+			var row: Control = _row_in_the_middle()
+			var at := Vector2(row.get_global_rect().get_center().x, row.get_global_rect().position.y + lands)
+			var stood := _scroll.scroll_vertical
+			await _touch(at, true)
+			_scroll.scroll_vertical += shift
+			await process_frame
+			await _drawn_on(at, range(12).map(func(_step: int) -> Vector2: return Vector2(0, 4)))
+			_verdict.check(stood > 100 and _model.told_actions.is_empty() and _scroll.scroll_vertical < stood + shift, "a finger landing %d from a row's top and drawn 48 down, the list shifted %d under it as it landed, presses nothing, and the list follows: %s, from %d to %d" % [lands, shift, _model.told_actions, stood + shift, _scroll.scroll_vertical])
+			_done()
+	# a finger put down on a list still gliding, to stop it, which moves on under it past the slop: no tap, though the finger all but stands still
+	for glided: int in [20, 28]:
+		await _standing(Vector2i(1920, 400))
+		await _touched(true)
+		await _scrolled_to(400)
+		var under: Control = _row_in_the_middle()
+		# just inside the edge the row moves away from, so the finger is over it still as it lifts
+		var on_row := Vector2(under.get_global_rect().get_center().x, under.get_global_rect().position.y + 3.0)
+		await _touch(on_row, true)
+		_scroll.scroll_vertical += glided
+		await process_frame
+		var over: bool = under.get_global_rect().has_point(on_row + Vector2(0, 1))
+		await _drawn_on(on_row, [Vector2(0, 1)])
+		_verdict.check(over and _model.told_actions.is_empty(), "a finger landing on a list that glides %d on under it, moving 1 and lifted, presses nothing: over the row still %s, %s" % [glided, over, _model.told_actions])
+		_done()
+	# a finger that lands and lifts in place, the list shifted a little under it: still a tap
+	await _standing(Vector2i(1920, 400))
+	await _touched(true)
+	await _scrolled_to(400)
+	var tapped := _row_in_the_middle().get_global_rect().get_center()
+	await _touch(tapped, true)
+	_scroll.scroll_vertical += 4
+	await process_frame
+	await _touch(tapped, false)
+	_verdict.check(_model.told_actions == [PICKS], "a finger landing on a row and lifted in place, the list shifted 4 under it, picks it: %s" % [_model.told_actions])
+	_done()
+
+
+## The list scrolled by hand to `down`, as its own bar scrolls it, and the frames it takes to be placed there.
+func _scrolled_to(down: int) -> void:
+	_scroll.taken_by_hand()
+	_scroll.scroll_vertical = down
+	# one frame at a time
+	for frame: int in 3:
+		await process_frame
+
+
+## The row nearest the middle of the list's window.
+func _row_in_the_middle() -> Control:
+	var middle := _scroll.get_global_rect().get_center().y
+	var rows: Array = range(40).map(func(at: int) -> Control: return _made.ui.node_named(StringName("row %d" % at)))
+	rows.sort_custom(func(one: Control, other: Control) -> bool: return absf(one.get_global_rect().get_center().y - middle) < absf(other.get_global_rect().get_center().y - middle))
+	return rows[0]
 
 
 func _a_tap_presses_once_as_the_finger_lifts() -> void:

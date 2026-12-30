@@ -69,10 +69,16 @@ const HELD := &"held"
 
 ## A finger on one control, read as a TAP or not (interaction.gd): landing
 ## is nothing yet, since it may be about to scroll or swipe; lifted over the
-## control without ever having moved past the look's slop, it is a tap.
+## control without ever having moved past the look's slop, it is a tap. HOW
+## FAR IT HAS MOVED IS MEASURED TWICE, and past the slop by either it is none:
+## over the glass, in the canvas's pixels, since a row in a list that follows
+## the finger moves with it, and on it the finger would seem to stand still;
+## and on the control, since a list gliding on under a finger put down to stop
+## it was not tapped, however still the finger.
 class Tap extends RefCounted:
 	var _down: bool = false  # whether a finger is down on the control and has not moved past the slop
-	var _from := Vector2.ZERO  # where it came down, in the control's own pixels
+	var _from := Vector2.ZERO  # where it came down, on the canvas
+	var _from_on := Vector2.ZERO  # and in the control's own pixels
 
 	## Whether a finger is down on the control and still within the slop.
 	func is_down() -> bool:
@@ -83,13 +89,15 @@ class Tap extends RefCounted:
 		var click := event as InputEventMouseButton
 		if click == null:
 			# moving past the slop, it is a gesture, and no tap however it ends
-			_down = _down and (event as InputEventMouse).position.distance_to(_from) <= on.get_theme_constant(&"slop", TYPE)
+			var at: Vector2 = (event as InputEventMouse).position
+			_down = _down and maxf((on.get_global_transform() * at).distance_to(_from), at.distance_to(_from_on)) <= on.get_theme_constant(&"slop", TYPE)
 			return false
 		if click.button_index != MOUSE_BUTTON_LEFT:
 			return false
 		var tapped := _down and not click.pressed and Rect2(Vector2.ZERO, on.size).has_point(click.position)
 		_down = click.pressed
-		_from = click.position
+		_from = on.get_global_transform() * click.position
+		_from_on = click.position
 		return tapped
 
 
