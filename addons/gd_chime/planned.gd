@@ -6,6 +6,8 @@ const Touch := preload("touch.gd")
 const WholeBorder := preload("whole_border.gd")
 const Spoken := preload("spoken.gd")
 const PlannedWalk := preload("planned_walk.gd")
+const PlannedOwed := preload("planned_owed.gd")
+const PlannedWords := preload("planned_words.gd")
 ## The group every planned is in, so one laying out never reaches into another's words: those are its own plan's.
 const PLANNED := &"gd_chime_planned"
 ## Pieces laid where a plan puts them in the room this is given, at the type sizes it gives them: a screen that works out
@@ -23,7 +25,7 @@ const PLANNED := &"gd_chime_planned"
 ## to the window's edges past the safe margin. IT FOLLOWS WHAT ITS PLAN READS (chimes.gd, follow): a value the plan
 ## read moving - the tab a page shows, a fact's words - lays it out again. WHILE HIDDEN, AS IT IS FIRST SHOWN AGAIN AND
 ## AS IT IS SCROLLED (its pieces placed again and drawn again where they now stand), THE LAST PLAN STANDS where nothing
-## it read, no piece's least room, its size, its scale, how big a base pixel is drawn (the easel's fit alone says it, never a plan, or a plan would ask itself again for ever) nor the look has moved. HIDDEN, ITS BARS KEEP WHERE IT IS SCROLLED.
+## it read, no piece's least room, its size, its scale, how big a base pixel is drawn (the easel's fit alone says it, never a plan, or a plan would ask itself again for ever) nor the look has moved. ITS ROOM MOVED WHILE HIDDEN, it is laid within the frames after (planned_owed.gd), or whole as it is shown. HIDDEN, ITS BARS KEEP WHERE IT IS SCROLLED.
 ## LET GO, IT STANDS STILL (chimes.gd, is_silenced): never asked again nor placed, so its pieces leaving ask for nothing.
 ##
 ## WHAT DOES NOT FIT SCROLLS, WITH A BAR AND ITS ARROWS SHOWN. Where all of it is longer than the room on an axis,
@@ -50,6 +52,7 @@ var _down := VScrollBar.new()
 var _across := HScrollBar.new()
 var _corner := PlannedBars.new(_down)  # the square where the bars meet, which ranges them
 var _finger: ScrollFinger
+var _owed := PlannedOwed.new(self)  # its layout put off, its room moved while it is hidden
 var _laid: Dictionary = {}  # what the plan said when it was last asked: rects, types and size
 var _room := Vector2.ZERO  # the room the plan was last asked in, the bars' set aside
 var _asked_in: Array = []  # its size and its scale on the screen when the plan was last asked
@@ -80,6 +83,7 @@ func _init(ui: RefCounted, plan: Callable, look: StringName, least: Vector2) -> 
 		add_child(bar, false, Node.INTERNAL_MODE_BACK)
 	add_child(PlannedWalk.new(self), false, Node.INTERNAL_MODE_BACK)
 	add_child(_corner, false, Node.INTERNAL_MODE_BACK)
+	add_child(_owed, false, Node.INTERNAL_MODE_FRONT)
 	_down.value_changed.connect(_scrolled)
 	_across.value_changed.connect(_scrolled)
 	_finger = ScrollFinger.new(self, ui.motion, _down, _across)
@@ -168,13 +172,17 @@ func _notification(what: int) -> void:
 	# laid out only once it has a room, its bars hidden till then, and never once its app is let go: no plan for nothing
 	_stale = _stale or what == NOTIFICATION_THEME_CHANGED
 	_shown_again = _shown_again or what == NOTIFICATION_VISIBILITY_CHANGED and is_visible_in_tree()
+	if what == NOTIFICATION_VISIBILITY_CHANGED: _owed.shown(_asked_in)
 	if what != NOTIFICATION_SORT_CHILDREN or _chimes.is_silenced():
 		return
 	if size.x <= 0.0 or size.y <= 0.0:
 		_corner.hides(bars())
 		return
 	# what the plan stands on beyond what it reads: its size, its scale on the screen, how big a base pixel is drawn on the glass (easel.gd), each piece's least room
-	var asked_in: Array = [size, get_global_transform_with_canvas().get_scale(), get_viewport().get_meta(Touch.PIXEL_UM, 0.0), pieces().map(func(piece: Control) -> Vector2: return piece.get_combined_minimum_size())]
+	var asked_in: Array = PlannedOwed.room_of(self)
+	if _owed.puts_off(_asked_in):
+		return
+	asked_in.append(pieces().map(func(piece: Control) -> Vector2: return piece.get_combined_minimum_size()))
 	# the last plan kept while hidden, on the first layout after being shown again, and scrolled, nothing it stood on having moved
 	if not ((_shown_again or Engine.get_process_frames() in [_shown_on, _scrolled_on] or not is_visible_in_tree()) and not _stale and asked_in == _asked_in):
 		var answer: Array = _planned()
@@ -199,15 +207,8 @@ func _notification(what: int) -> void:
 	for at: int in held.size():
 		var type: int = _laid["types"][at]
 		var said: Array[Control] = []
-		if not held[at].is_in_group(PLANNED):
-			words_in(held[at], said)
-		# every word in the piece, sized as the plan says or as its kind says; none of one itself planned (words_in)
-		for words: Control in said:
-			# only where it moves: a size set again tells the words their look moved, which would lay this out again
-			if type > 0 and (not words.has_theme_font_size_override(&"font_size") or words.get_theme_font_size(&"font_size") != type):
-				words.add_theme_font_size_override(&"font_size", type)
-			elif type == 0 and words.has_theme_font_size_override(&"font_size"):
-				words.remove_theme_font_size_override(&"font_size")
+		if not held[at].is_in_group(PLANNED): words_in(held[at], said)
+		PlannedWords.sized(said, type)
 		var rect: Rect2 = _laid["rects"][at]
 		fit_child_in_rect(held[at], Rect2(rect.position - offset, rect.size))
 		# scrolled, drawn again where it now stands, as when every scroll asked the plan again: some draw on whole pixels

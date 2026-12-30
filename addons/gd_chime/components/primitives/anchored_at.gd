@@ -54,12 +54,15 @@ func _rect_moved() -> void:
 	queue_sort()
 
 
-## A press past the piece sends it away.
+## A press past the piece sends it away; one on the piece that nothing it holds took - between two of its lines, on its
+## padding - is the piece's own, and does nothing.
 func _gui_input(event: InputEvent) -> void:
 	var click := event as InputEventMouseButton
 	if click == null or not click.pressed or (click.button_index != MOUSE_BUTTON_LEFT and click.button_index != MOUSE_BUTTON_RIGHT):
 		return
 	accept_event()
+	if get_child_count() > 0 and (get_child(0) as Control).get_global_rect().has_point(get_global_transform() * click.position):
+		return
 	_ui.commands.dispatch(_region, _sends_away, {})
 
 

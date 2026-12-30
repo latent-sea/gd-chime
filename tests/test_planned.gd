@@ -25,7 +25,14 @@ extends SceneTree
 ## leaving that piece's words to its kind; and with no room at all it shows no
 ## bar, whether it never had any or lost it, and comes back scrolled where it
 ## was as its room does (T-852: a sheet with no rows drew two bars) (Ian, 2026-11-06: a nested plan's
-## words went small for a moment as an entry was picked).
+## words went small for a moment as an entry was picked). And of pages whose
+## room moves together, as a window turned moves them all, the one shown is
+## laid at once and those hidden a few at a time over the frames after, one
+## opened before its turn laid as it is opened, a planned inside it too, and
+## one whose plan sets how high it asks to be laid at once though hidden, for
+## a place makes room for what it hides (T-1113). And nothing empty stands
+## before its pieces, which would cut a screen reader's list short where the
+## first of them is hidden (spoken.gd).
 ##
 ## gd-chime. MIT licensed; see the LICENCE file at the root of this folder.
 ##
@@ -40,6 +47,7 @@ const Verdict := preload("res://tests/verdict.gd")
 const Themes := preload("res://addons/gd_chime/theme.gd")
 const Desc := preload("res://addons/gd_chime/components/primitives/desc.gd")
 const Planned := preload("res://addons/gd_chime/planned.gd")
+const PlannedOwed := preload("res://addons/gd_chime/planned_owed.gd")
 const Touch := preload("res://addons/gd_chime/touch.gd")
 const Easel := preload("res://addons/gd_chime/easel.gd")
 
@@ -68,6 +76,9 @@ func _init() -> void:
 	await _verdict.states(_a_field_s_typed_words_are_drawn_at_the_plan_s_size)
 	await _verdict.states(_a_planned_inside_another_keeps_its_words_sizes_as_the_outer_lays_out_again)
 	await _verdict.states(_with_no_room_it_shows_no_bar_and_keeps_where_it_is_scrolled)
+	await _verdict.states(_the_room_moved_the_page_shown_is_laid_at_once_and_those_hidden_follow)
+	await _verdict.states(_a_hidden_one_that_sets_its_own_least_never_holds_the_page_shown_to_the_last_room_s)
+	await _verdict.states(_nothing_empty_stands_before_its_pieces)
 	quit(_verdict.deliver(get_script()))
 
 
@@ -375,5 +386,118 @@ func _a_planned_inside_another_keeps_its_words_sizes_as_the_outer_lays_out_again
 	made.ui.node_named(&"outer").notification(Container.NOTIFICATION_SORT_CHILDREN)
 	_verdict.check(before == 37 and words.has_theme_font_size_override(&"font_size") and words.get_theme_font_size(&"font_size") == 37,
 		"the inner's words at its plan's 37 before and still as the outer, leaving its piece's words to their kind, lays out again: %s, then %s" % [before, words.get_theme_font_size(&"font_size")])
+	host.free()
+	made.done()
+
+
+## Six pages over one another, the first shown, each plan taking longer than
+## a frame's catching up, so at most one hidden page is laid a frame; each
+## holds a planned of its own. The room turned, the last is opened while it
+## still waits its turn.
+func _the_room_moved_the_page_shown_is_laid_at_once_and_those_hidden_follow() -> void:
+	var made := Fixture.new(root)
+	var host := _host(Vector2(600, 400))
+	var asked := {}  # each page's rooms, in turn
+	var pages: Array[Control] = []
+	# each page, its plan its room's own, with a planned of its own inside
+	for at: int in 6:
+		asked[at] = []
+		var inner := func(room: Vector2, _on: Control) -> Dictionary:
+			return {"rects": [Rect2(0, 0, room.x, 50)], "types": [0], "size": room}
+		var plan := func(room: Vector2, _on: Control) -> Dictionary:
+			asked[at].append(room)
+			OS.delay_usec(PlannedOwed.FRAME_USEC + 1000)
+			return {"rects": [Rect2(0, 0, room.x, 100)], "types": [0], "size": room}
+		var held: Desc = made.ui.planned([made.ui.text("inside", Themes.WORDS).named(StringName("in %d" % at))], inner, &"Planned")
+		made.ui.build(made.ui.planned([held], plan, &"Planned").named(StringName("page %d" % at)), host)
+		pages.append(made.ui.node_named(StringName("page %d" % at)))
+	await _a_frame_passes()
+	# all but the first hidden
+	for page: Control in pages.slice(1):
+		page.visible = false
+	await _a_frame_passes()
+	var turned := Vector2(400, 600)
+	var laid := func(at: int) -> bool: return asked[at].back() == turned and made.ui.node_named(StringName("in %d" % at)).size.x == 400.0
+	host.size = turned
+	await process_frame
+	var at_once: Array = range(6).filter(func(at: int) -> bool: return asked[at].back() == turned)
+	_verdict.check(laid.call(0) and at_once.size() <= 2, "the room turned, the page shown is laid whole on that frame, and of the five hidden one at most: laid %s" % [at_once])
+	_verdict.check(asked[5].back() != turned, "the last still waits its turn: %s" % [asked[5]])
+	pages[0].visible = false
+	pages[5].visible = true
+	_verdict.check(laid.call(5), "opened while it waits, it is laid as it is opened, before anything is chosen on it: asked %s" % [asked[5]])
+	await process_frame
+	_verdict.check(laid.call(5) and made.ui.node_named(&"in 5").is_visible_in_tree(), "and whole on that frame, the planned inside it too: inside %s wide" % made.ui.node_named(&"in 5").size.x)
+	# a frame for each still waiting, and one for what is inside the last
+	for frame: int in 6:
+		await process_frame
+	_verdict.check(range(6).all(laid), "each hidden one is laid in the frames after, whole: %s" % [asked])
+	_verdict.check(range(6).all(func(at: int) -> bool: return asked[at].count(turned) == 1), "each asked once for the turn, none again: %s" % [asked])
+	host.free()
+	made.done()
+
+
+## What it holds, given the whole of its rect, as an easel's canvas and a place
+## give it (easel_canvas.gd, place.gd): its least, a hidden piece's too, where
+## it `makes_room`.
+class Holder extends Container:
+	var makes_room := false
+
+	func _get_minimum_size() -> Vector2:
+		var least := Vector2.ZERO
+		# every piece, hidden or shown
+		for child: Control in get_children() if makes_room else []:
+			least = least.max(child.get_combined_minimum_size())
+		return least
+
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_SORT_CHILDREN:
+			# every piece, hidden or shown
+			for child: Control in get_children():
+				fit_child_in_rect(child, Rect2(Vector2.ZERO, size))
+
+
+## A page shown and one hidden in a place, each plan setting how high its page
+## asks to be from how wide it is, as a form history's axis does: turned to a
+## lower room, the place asks for no more than that room on the frame of the
+## turn, and stands no taller than it.
+func _a_hidden_one_that_sets_its_own_least_never_holds_the_page_shown_to_the_last_room_s() -> void:
+	var made := Fixture.new(root)
+	var canvas := Holder.new()
+	var place := Holder.new()
+	place.makes_room = true
+	root.add_child(canvas)
+	canvas.add_child(place)
+	canvas.size = Vector2(1000, 800)
+	# the page shown, asking for a tenth of its width, and the one hidden, for seven tenths
+	for share: float in [0.1, 0.7]:
+		var plan := func(room: Vector2, on: Control) -> Dictionary:
+			on.custom_minimum_size.y = room.x * share
+			return {"rects": [Rect2(0, 0, room.x, 50)], "types": [0], "size": room}
+		made.ui.build(made.ui.planned([made.ui.text("words", Themes.WORDS)], plan, &"Planned"), place)
+	await _a_frame_passes()
+	(place.get_child(1) as Control).visible = false
+	await _a_frame_passes()
+	_verdict.check(place.get_combined_minimum_size().y == 700.0, "the place makes room for the page it hides: %s" % place.get_combined_minimum_size())
+	canvas.size = Vector2(500, 400)
+	await process_frame
+	_verdict.check(place.get_combined_minimum_size().y == 350.0 and place.size == canvas.size, "turned, it asks for what the hidden page needs now and stands in the room, on that frame: asks %s, stands %s" % [place.get_combined_minimum_size(), place.size])
+	canvas.free()
+	made.done()
+
+
+## Every part of its own before its first piece, internal ones among them as
+## the engine tells a reader of them, holds something.
+func _nothing_empty_stands_before_its_pieces() -> void:
+	var made := Fixture.new(root)
+	var host := _host(Vector2(600, 400))
+	var plan := func(room: Vector2, _on: Control) -> Dictionary:
+		return {"rects": [Rect2(0, 0, room.x, 50)], "types": [0], "size": room}
+	made.ui.build(made.ui.planned([made.ui.text("words", Themes.WORDS)], plan, &"Planned").named(&"page"), host)
+	await _a_frame_passes()
+	var page: Planned = made.ui.node_named(&"page")
+	var parts := page.get_children(true)
+	var before: Array = parts.slice(0, parts.find(page.pieces()[0]))
+	_verdict.check(before.all(func(part: Node) -> bool: return part.get_child_count(true) > 0), "nothing empty before its pieces: %s" % [before.map(func(part: Node) -> int: return part.get_child_count(true))])
 	host.free()
 	made.done()
