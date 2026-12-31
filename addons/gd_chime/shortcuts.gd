@@ -42,7 +42,7 @@ const PageKeys := preload("page_keys.gd")
 ## they are typing on is still what they are holding.
 ##
 ## A KEY NO ACTION IS ON may move the page: Page up, Page down, Home and End
-## (page_keys.gd), which repeat while held as no shortcut does. A line typed
+## (page_keys.gd), and Shift with the first two across, which repeat while held as no shortcut does. A line typed
 ## into keeps Home and End, and Page up and Page down are taken before it. A
 ## PAD'S RIGHT STICK moves the same page while it is held over: the engine tells
 ## of a stick only as it moves, so where it stands is asked every frame till it
@@ -76,7 +76,7 @@ func _ready() -> void:
 
 ## A page moved a frame's worth by the stick held over, until it is let go.
 func _process(delta: float) -> void:
-	var over := Input.get_joy_axis(_pad, PageKeys.STICK)
+	var over := PageKeys.stick_of(_pad)
 	var easel := get_viewport().get_parent() as Control
 	if not PageKeys.is_over(over) or easel != null and not easel.is_visible_in_tree():
 		set_process(false)
@@ -91,7 +91,7 @@ func _input(event: InputEvent) -> void:
 	if get_viewport().gui_get_focus_owner() is LineEdit and (event.is_action_pressed(&"ui_page_up", true, true) or event.is_action_pressed(&"ui_page_down", true, true)):
 		_unhandled_input(event)
 	var stick := event as InputEventJoypadMotion
-	if stick != null and stick.axis == PageKeys.STICK and PageKeys.is_over(stick.axis_value):
+	if stick != null and PageKeys.STICK.has(stick.axis) and PageKeys.is_over(PageKeys.stick_of(stick.device)):
 		_pad = stick.device
 		set_process(true)
 	if not event.is_pressed() or event.is_echo():

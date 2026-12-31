@@ -26,7 +26,9 @@ extends SceneTree
 ## down, which hides the engine's bar and draws its own mark, is a page to both;
 ## one showing all it holds, or going across alone, is none; moved so with the
 ## focus on a row in it, it stays where it was moved, until the focus walks on,
-## and at its end the next page is gone on to (T-954).
+## and at its end the next page is gone on to (T-954). A page wider than its room goes across, by its room less
+## the column held at its left and a step, by Shift with Page down and Page up, and by the stick pushed sideways, whichever
+## way it is over the further moving it alone; neither moves it down, nor do the others move it across (T-1114).
 
 const Fixture := preload("res://tests/fixture.gd")
 const Themes := preload("res://addons/gd_chime/theme.gd")
@@ -53,6 +55,7 @@ func _init() -> void:
 	await _verdict.states(_a_page_of_no_height_is_passed_over)
 	await _verdict.states(_a_scroll_down_is_a_page)
 	await _verdict.states(_a_scroll_with_the_focus_in_it_stays_where_it_is_moved)
+	await _verdict.states(_a_page_wider_than_its_room_goes_across_by_shift_and_by_the_stick)
 	quit(_verdict.deliver(get_script()))
 
 
@@ -248,10 +251,10 @@ func _what_is_held_at_the_foot_is_no_room_to_read_by() -> void:
 	made.done()
 
 
-## The pad's right stick pushed this far down, or up.
-func _stick(over: float) -> void:
+## The pad's right stick pushed this far down, or up; or across, by its other axis.
+func _stick(over: float, axis: JoyAxis = JOY_AXIS_RIGHT_Y) -> void:
 	var event := InputEventJoypadMotion.new()
-	event.axis = JOY_AXIS_RIGHT_Y
+	event.axis = axis
 	event.axis_value = over
 	# through the engine's own input, which is asked where the stick stands
 	Input.parse_input_event(event)
@@ -429,4 +432,51 @@ func _a_scroll_with_the_focus_in_it_stays_where_it_is_moved() -> void:
 	for frame: int in 5:
 		await process_frame
 	_verdict.check(scroll.get_global_rect().grow(0.5).encloses(root.gui_get_focus_owner().get_global_rect()), "the focus walked on, its row is back in sight: %s" % [root.gui_get_focus_owner().get_global_rect()])
+	made.done()
+
+
+## A page of 2000 by 1000 in a window of 400, a column of 90 held at its left, and over it a heading of 300 held both ways.
+func _a_page_wider_than_its_room_goes_across_by_shift_and_by_the_stick() -> void:
+	var made := Fixture.new(root, {})
+	var ui := made.ui
+	var plan := func(_room: Vector2, _on: Control) -> Dictionary:
+		return {"rects": [Rect2(0, 0, 2000, 1000), Rect2(0, 0, 90, 1000), Rect2(0, 0, 300, 30)], "types": [0, 0, 0], "size": Vector2(2000, 1000), "held": [Vector2.ZERO, Vector2.RIGHT, Vector2.ONE]}
+	ui.start(ui.app(&"app", [ui.planned([ui.surface(Themes.SURFACE), ui.surface(Themes.SURFACE), ui.surface(Themes.SURFACE)], plan, &"Planned").named(&"page").grow()]))
+	await process_frame
+	await process_frame
+	var bars: Array = ui.node_named(&"page").bars()
+	var stand := func() -> Vector2: return Vector2(bars[1].value, bars[0].value)
+	var step: float = bars[1].page - 90.0 - bars[1].custom_step
+	var most: float = bars[1].max_value - bars[1].page
+	var shifted := func(code: Key) -> InputEventKey:
+		var key := _key(code)
+		key.shift_pressed = true
+		return key
+	var seen: Array = []
+	# Page down with Shift twice, back once, on past the end, and Page up with Shift past the start
+	for key: InputEventKey in [shifted.call(KEY_PAGEDOWN), shifted.call(KEY_PAGEDOWN), shifted.call(KEY_PAGEUP)] + range(12).map(func(_time: int) -> InputEventKey: return shifted.call(KEY_PAGEDOWN)) + [shifted.call(KEY_HOME), _key(KEY_PAGEUP)]:
+		root.push_input(key)
+		await process_frame
+		seen.append(stand.call())
+	_verdict.check(step > 100.0 and seen.slice(0, 3) == [Vector2(step, 0), Vector2(2.0 * step, 0), Vector2(step, 0)], "Shift with Page down goes right by the room beside the held column less a step, %s, and with Page up back: %s" % [step, seen.slice(0, 3)])
+	_verdict.check(seen[-3] == Vector2(most, 0) and seen[-1] == Vector2(most, 0), "to its last column and no further, Shift with Home and Page up alone moving it no way across: %s of %s" % [seen.slice(-3), most])
+	# the page back at its start, and the stick over to the right, a little askew
+	bars[1].value = 0.0
+	_stick(0.4)
+	_stick(1.0, JOY_AXIS_RIGHT_X)
+	var limit := Time.get_ticks_msec() + 10000
+	# held over until the last column is shown
+	while stand.call().x < most and Time.get_ticks_msec() < limit:
+		await process_frame
+	_verdict.check(stand.call() == Vector2(most, 0), "the right stick pushed right moves it across to its end, and not down though a little askew: %s" % stand.call())
+	_stick(-1.0, JOY_AXIS_RIGHT_X)
+	# held back a little
+	while stand.call().x == most and Time.get_ticks_msec() < limit:
+		await process_frame
+	_stick(0.0, JOY_AXIS_RIGHT_X)
+	_stick(0.0)
+	await process_frame
+	var left: Vector2 = stand.call()
+	await create_timer(0.3).timeout
+	_verdict.check(left.x < most and stand.call() == left, "pushed left it goes back, and let go it stops: %s, then %s" % [left, stand.call()])
 	made.done()
