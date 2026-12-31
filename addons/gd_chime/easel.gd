@@ -161,14 +161,14 @@ func _corners_of_a_handheld() -> int:
 ## Whether an event goes on to the canvas: one with a place in the window
 ## reaches the easel under it by itself; any other - a key, a pad - only
 ## while a control of this app holds the window's one focus, or held it last
-## and nothing in the window holds it now - never while this app is hidden.
+## and nothing in the window holds it now; the cancel key also where no app shown ever has - never while this app is hidden.
 func _propagate_input_event(event: InputEvent) -> bool:
 	ByKeys.hears(event, viewport)
 	# a pointer, a finger or a gesture: it has a place in the window
 	if event is InputEventMouse or event is InputEventScreenTouch or event is InputEventScreenDrag or event is InputEventGesture:
 		return true
 	var nowhere := get_viewport().gui_get_focus_owner() == null
-	return is_visible_in_tree() and (viewport.gui_get_focus_owner() != null or (nowhere and _held_last(get_window()) == get_instance_id()))
+	return is_visible_in_tree() and (viewport.gui_get_focus_owner() != null or (nowhere and _held_last(get_window()) in ([get_instance_id(), 0] if event.is_action(&"ui_cancel") else [get_instance_id()])))
 
 
 ## Of the apps shown in a window, the one whose canvas held its focus last; 0 where none has.

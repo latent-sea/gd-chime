@@ -28,7 +28,8 @@ const Commands := preload("commands.gd")
 ## window's focus, or held it last and nothing holds it now (easel.gd). Where
 ## nothing holds it and no app shown has ever held it - a screen with
 ## nothing to press, a wait, shown alone - the app shown answers, so it is
-## never deaf to the go-back. The cancel key reaches this by that same road. It is heard after the
+## never deaf to Back. The cancel key reaches this by that same road, the
+## easel's one rule for both (easel.gd). It is heard after the
 ## shortcuts (shortcuts.gd), which stand after this beside the app: where a
 ## place on the top path declares an action on the key - a pop-up's close -
 ## that press is made and this hears nothing.
@@ -64,9 +65,10 @@ func _init(app: Control, moves: Driver, door: Commands) -> void:
 func _notification(what: int) -> void:
 	if what != NOTIFICATION_WM_GO_BACK_REQUEST or not _app.is_visible_in_tree():
 		return
-	# nothing in the window holds the focus, and no app shown in it ever has: nothing on any screen to press
-	var unclaimed: bool = _app.get_viewport().gui_get_focus_owner() == null and _app._held_last(_app.get_window()) == 0
-	if _app._propagate_input_event(InputEventKey.new()) or unclaimed:
+	# asked as the cancel key is, so the two are heard by the same app
+	var cancel := InputEventAction.new()
+	cancel.action = &"ui_cancel"
+	if _app._propagate_input_event(cancel):
 		_go_back()
 
 

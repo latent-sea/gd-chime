@@ -4,7 +4,7 @@ extends SceneTree
 ## screen, and at the app's root runs the app's at_root and nothing else, once a frame;
 ## with two apps in one window only the one whose easel held the focus last
 ## answers it, and an app with nothing to press, where no app shown has held
-## the focus, answers it alone; the cancel key lowers the pop-up on top once, never that and
+## the focus, answers it alone, and the cancel key as well; the cancel key lowers the pop-up on top once, never that and
 ## a screen too, and goes back a screen with none up, and a pad's B is that key; and a pop-up a model
 ## presents (describe_places.gd) is taken down by its model's own way out
 ## from every road Back comes by - the system's go-back, its shade, the
@@ -212,12 +212,17 @@ func _an_app_with_nothing_to_press_answers_the_system_go_back_where_no_app_has_h
 	_verdict.check(root.gui_get_focus_owner() == null and bare.viewport.gui_get_focus_owner() == null, "nothing in the window holds the focus: nothing in the bare app takes it")
 	await _system_go_back()
 	_verdict.check(bare.at_roots == 1, "alone with nothing to press, it runs its at_root on the system's go-back, never deaf to it: %d" % bare.at_roots)
+	await _escape()
+	_verdict.check(bare.at_roots == 2, "and on the cancel key, once: %d" % bare.at_roots)
+	var other := InputEventKey.new()
+	other.keycode = KEY_A
+	_verdict.check(not bare._propagate_input_event(other), "no other key goes on to an app nothing has held the focus of")
 	bare.anchor_right = 0.5
 	var right := await _standing(0.5, 1.0)
 	(right.ui.node_named(&"to_away") as Control).grab_focus()
 	right.viewport.gui_release_focus()
 	await _system_go_back()
-	_verdict.check(bare.at_roots == 1 and right.at_roots == 1, "beside an app that has held the focus, that app answers and the bare one is asked nothing: %d %d" % [bare.at_roots, right.at_roots])
+	_verdict.check(bare.at_roots == 2 and right.at_roots == 1, "beside an app that has held the focus, that app answers and the bare one is asked nothing: %d %d" % [bare.at_roots, right.at_roots])
 	bare.free()
 	right.free()
 
