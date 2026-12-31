@@ -7,6 +7,9 @@ extends Control
 ## bar's track, after the bars, taking any press there from the pieces. A
 ## wheel turned over the planned steps whichever bar shows that way (wheeled).
 ##
+## NEITHER IS A STOP OF TAB'S. The engine makes a bar one while a screen reader runs, and there it said nothing: the page
+## keys (page_keys.gd) and the arrows walking what the planned holds (planned_walk.gd) move what a bar moves.
+##
 ## gd-chime. MIT licensed; see the LICENCE file at the root of this folder.
 
 var _down: ScrollBar  # the bar whose track it is drawn in
@@ -22,6 +25,7 @@ func ranged(bars: Array[ScrollBar], room: Vector2, all: Vector2, step: float, th
 	# each bar: shown where all of it is longer than the room that way, its range what overflows
 	for axis: int in 2:
 		var bar: ScrollBar = bars[1 - axis]
+		bar.focus_mode = Control.FOCUS_NONE
 		bar.visible = all[axis] > room[axis] + 0.5
 		bar.max_value = all[axis]
 		bar.page = room[axis]

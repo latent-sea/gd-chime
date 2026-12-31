@@ -32,7 +32,8 @@ extends SceneTree
 ## row to its ›, never down to a table near under the row: one in line before any aside. From a link laid over a
 ## table, Down comes to the next link down the table, never back to the table under it. Left from a settings row comes
 ## to the (i) laid over its left part before a press beyond the row's edge. Left along a row of tabs comes to each tab
-## in turn, never down to a press as wide as the page just under them.
+## in turn, never down to a press as wide as the page just under them. The page's own bar is no stop of Tab's, nor while a
+## screen reader runs, when the engine makes a bar one: it has nothing to say there (planned_bars.gd).
 
 const Fixture := preload("res://tests/fixture.gd")
 const Themes := preload("res://addons/gd_chime/theme.gd")
@@ -85,6 +86,7 @@ func _init() -> void:
 	await _verdict.states(_from_a_link_on_a_table_down_comes_to_the_next_link)
 	await _verdict.states(_left_from_a_row_comes_to_its_own_i_before_a_press_beyond)
 	await _verdict.states(_left_along_tabs_comes_to_each_tab_before_a_press_below)
+	await _verdict.states(_the_pages_own_bar_is_no_stop_of_tabs)
 	quit(_verdict.deliver(get_script()))
 
 
@@ -689,5 +691,15 @@ func _left_along_tabs_comes_to_each_tab_before_a_press_below() -> void:
 		var on := _easel.viewport.gui_get_focus_owner()
 		walked.append(names.filter(func(one: String) -> bool: return made.ui.node_named(StringName(one)) == on).front() if names.any(func(one: String) -> bool: return made.ui.node_named(StringName(one)) == on) else "none")
 	_verdict.check(walked == ["places", "form", "summary"], "Left along the tabs comes to each tab in turn, never down to the press below: %s" % [walked])
+	made.done()
+	_easel.free()
+
+
+func _the_pages_own_bar_is_no_stop_of_tabs() -> void:
+	var made: Fixture = await _page()
+	var bars: Array = made.ui.node_named(&"page").bars()
+	_verdict.check(bars[0].visible, "the page scrolls, its bar shown")
+	_verdict.check(bars.all(func(bar: ScrollBar) -> bool: return bar.get_focus_mode_with_override() == Control.FOCUS_NONE),
+		"neither bar takes the focus, by Tab or by a screen reader's: modes %s" % [bars.map(func(bar: ScrollBar) -> int: return bar.focus_mode)])
 	made.done()
 	_easel.free()
