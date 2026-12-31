@@ -2,6 +2,7 @@ extends "slider_track.gd"
 
 const Local := preload("local.gd")
 const Layout := preload("layout.gd")
+const OutOfReach := preload("../../out_of_reach.gd")
 
 ## A slider: a value along a track, between a minimum and a maximum, moved
 ## by the step it is given, every change a command through the door.
@@ -139,8 +140,8 @@ func _notification(what: int) -> void:
 	DisplayServer.accessibility_update_set_num_range(element, _minimum, _maximum)
 	DisplayServer.accessibility_update_set_num_value(element, get_value())
 	DisplayServer.accessibility_update_set_num_step(element, _step)
-	DisplayServer.accessibility_update_add_action(element, DisplayServer.ACTION_INCREMENT, func(_given: Variant) -> void: _change_to(minf(get_value() + _step, _maximum)))
-	DisplayServer.accessibility_update_add_action(element, DisplayServer.ACTION_DECREMENT, func(_given: Variant) -> void: _change_to(maxf(get_value() - _step, _minimum)))
+	DisplayServer.accessibility_update_add_action(element, DisplayServer.ACTION_INCREMENT, func(_given: Variant) -> void: OutOfReach.guarded(self, func() -> void: _change_to(minf(get_value() + _step, _maximum))).call())
+	DisplayServer.accessibility_update_add_action(element, DisplayServer.ACTION_DECREMENT, func(_given: Variant) -> void: OutOfReach.guarded(self, func() -> void: _change_to(maxf(get_value() - _step, _minimum))).call())
 
 
 ## The value a drag holds under the pointer, shown and sent nowhere; null lets it go.

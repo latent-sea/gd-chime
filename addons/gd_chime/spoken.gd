@@ -68,8 +68,8 @@ const MARK := "\u200b"
 const MARKS := 4
 ## What a frame is marked with while what it holds wears MARK.
 const MARKED := &"gd_chime_reader_marked"
-## This script, for the class in it to ask.
-const Spoken := preload("spoken.gd")
+const Spoken := preload("spoken.gd")  # this script, for the class in it to ask
+const OutOfReach := preload("out_of_reach.gd")  # a press from the list stopped where a hand's would be
 
 static var _marks := 0  # how many times a frame has been marked
 static var _marked_last: Array = [-1, 0]  # the frame number one was last marked in, and which: what stands in it is marked with it
@@ -97,7 +97,7 @@ static func named(on: Control, name: String, usable: bool, press: Callable) -> v
 	DisplayServer.accessibility_update_set_name(element, name)
 	DisplayServer.accessibility_update_set_flag(element, DisplayServer.FLAG_DISABLED, not usable)
 	if usable:
-		DisplayServer.accessibility_update_add_action(element, DisplayServer.ACTION_CLICK, func(_given: Variant) -> void: press.call())
+		DisplayServer.accessibility_update_add_action(element, DisplayServer.ACTION_CLICK, func(_given: Variant) -> void: OutOfReach.guarded(on, press).call())
 	# each label its name may have come to say, or no longer says, told again after it
 	for label: Label in on.find_children("*", "Label", true, false):
 		if label is Unsaid:

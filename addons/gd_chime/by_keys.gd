@@ -27,7 +27,8 @@ extends RefCounted
 ## left where it is, by its place's name (left_still).
 ##
 ## It must never move a page for a reader who is pointing: the page would
-## slide from under the finger that pressed.
+## slide from under the finger that pressed. But for one thing, asked for by
+## name (shows): the answer to a press, come where it cannot be seen.
 
 ## The engine's actions that walk the focus.
 const WALKS: Array[StringName] = [&"ui_focus_next", &"ui_focus_prev", &"ui_up", &"ui_down", &"ui_left", &"ui_right"]
@@ -90,6 +91,20 @@ static func follow(on: Control, part: Rect2) -> void:
 			await on.get_tree().process_frame
 			# gone, or walked away from, while the last was laid
 			if not is_instance_valid(on) or not on.has_focus():
+				return
+		holder = holder.get_parent()
+
+
+## `on` brought whole into the room of every planned piece holding it, whatever the reader's hand is on: for words that come in
+## answer to a press, which nothing walks to. Outward as follow goes, each once the last has been laid.
+static func shows(on: Control) -> void:
+	var holder := on.get_parent()
+	# each planned piece in turn
+	while holder != null:
+		if holder.is_in_group(PLANNED) and _brought(holder, on, Rect2(Vector2.ZERO, on.size)):
+			await on.get_tree().process_frame
+			# gone, or its page taken off and kept, while the last was laid
+			if not is_instance_valid(on) or not on.is_inside_tree() or not is_instance_valid(holder):
 				return
 		holder = holder.get_parent()
 
