@@ -8,6 +8,7 @@ const Spoken := preload("spoken.gd")
 const PlannedWalk := preload("planned_walk.gd")
 const PlannedOwed := preload("planned_owed.gd")
 const PlannedWords := preload("planned_words.gd")
+const PlannedPasses := preload("planned_passes.gd")
 ## The group every planned is in, so one laying out never reaches into another's words: those are its own plan's.
 const PLANNED := &"gd_chime_planned"
 ## Pieces laid where a plan puts them in the room this is given, at the type sizes it gives them: a screen that works out
@@ -55,7 +56,9 @@ var _finger: ScrollFinger
 var _owed := PlannedOwed.new(self)  # its layout put off, its room moved while it is hidden
 var _laid: Dictionary = {}  # what the plan said when it was last asked: rects, types and size
 var _room := Vector2.ZERO  # the room the plan was last asked in, the bars' set aside
+var _aside := Vector2.ZERO  # 1 on an axis whose bar's room the last plan set aside, which the next begins from
 var _asked_in: Array = []  # its size and its scale on the screen when the plan was last asked
+var _planned_on := -10  # the frame the plan was last asked on
 var _stale := true  # whether what the plan read or the look moved since it was last asked
 var _shown_again := false  # whether it has just been shown again, and not laid out since
 var _shown_on := -1  # the frame it was last laid out on as shown again: laid out twice on it, as its words settle, one plan does
@@ -141,25 +144,18 @@ func laid() -> Dictionary:
 
 
 ## The plan asked in the room, with a bar's room set aside on an axis that
-## overflows, and given back where it no longer needs it; then whether each
+## overflows, and given back where it no longer needs it (planned_passes.gd,
+## which begins from the bars the last plan set aside); then whether each
 ## bar shows. Returns [the plan's answer, the room it was asked in].
 func _planned() -> Array:
-	var thickness := float(get_theme_constant(&"bar", _look))
-	var set_aside := Vector2.ZERO  # 1 on an axis whose bar's room is set aside
-	var asked := {}
-	var room := size
-	# at most a pass for each axis: each sets aside room on one not yet set aside
-	for _pass: int in 3:
-		room = size - Vector2(set_aside.y, set_aside.x) * thickness
+	# the plan asked in a room, and followed: what it read moving asks it again as this is laid out next
+	var ask := func(room: Vector2) -> Dictionary:
 		var answer := {}
-		# the plan asked, and followed: what it read moving asks it again as this is laid out next
 		_chimes.follow(self, &"plan", func() -> void: answer["plan"] = _plan.call(room, self), func() -> void: _stale = true; queue_sort())
-		asked = answer["plan"]
-		var over := Vector2(1.0 if asked["size"].x > room.x + 0.5 else 0.0, 1.0 if asked["size"].y > room.y + 0.5 else 0.0)
-		if over.x <= set_aside.x and over.y <= set_aside.y:
-			break
-		set_aside = Vector2(maxf(set_aside.x, over.x), maxf(set_aside.y, over.y))
-	return [asked, room]
+		return answer["plan"]
+	var passed: Array = PlannedPasses.planned(size, float(get_theme_constant(&"bar", _look)), _aside, ask)
+	_aside = passed[2]
+	return [passed[0], passed[1]]
 
 
 func _notification(what: int) -> void:
@@ -185,6 +181,9 @@ func _notification(what: int) -> void:
 	asked_in.append(pieces().map(func(piece: Control) -> Vector2: return piece.get_combined_minimum_size()))
 	# the last plan kept while hidden, on the first layout after being shown again, and scrolled, nothing it stood on having moved
 	if not ((_shown_again or Engine.get_process_frames() in [_shown_on, _scrolled_on] or not is_visible_in_tree()) and not _stale and asked_in == _asked_in):
+		if Engine.get_process_frames() - _planned_on > 2 or _asked_in.slice(0, 3) != asked_in.slice(0, 3):
+			_aside = Vector2.ZERO  # asked afresh, so one page in one room has one answer
+		_planned_on = Engine.get_process_frames()
 		var answer: Array = _planned()
 		_laid = answer[0]
 		_room = answer[1]

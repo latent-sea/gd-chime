@@ -54,6 +54,9 @@ const Easel := preload("res://addons/gd_chime/easel.gd")
 ## The look's bar and step (theme_placeholders.gd).
 const BAR := 24.0
 const STEP := 40.0
+## How many times a plan that tells what fits its room may tell it, and how many times it may be asked while it settles.
+const TELLS_AT_MOST := 100
+const ASKED_SETTLING := 12
 
 var _verdict := Verdict.new()
 var _asked: Array[Vector2] = []  # every room the plan was asked in, in turn
@@ -70,6 +73,8 @@ func _init() -> void:
 	await _verdict.states(_fitting_it_shows_no_bar_and_loses_no_room_to_one)
 	await _verdict.states(_a_piece_left_out_is_hidden_its_own_height_is_its_least_and_its_ground_reaches_past_it)
 	await _verdict.states(_a_value_its_plan_read_moving_lays_it_out_again)
+	await _verdict.states(_a_plan_that_tells_what_fits_its_room_settles_with_its_bar)
+	await _verdict.states(_one_page_in_one_room_looks_one_way_however_it_was_come_to)
 	await _verdict.states(_shown_again_with_nothing_moved_its_last_plan_stands)
 	await _verdict.states(_a_window_of_the_same_shape_and_another_size_lays_it_out_again)
 	await _verdict.states(_hidden_it_comes_back_scrolled_where_it_was_left)
@@ -294,6 +299,72 @@ func _a_value_its_plan_read_moving_lays_it_out_again() -> void:
 	# freed, it follows nothing more: the value moving again reaches no freed piece, which would be said as an error
 	across.set_value(300.0)
 	await _a_frame_passes()
+	made.done()
+
+
+## A plan taller than its room that tells a value of its own by the room it is asked in (Browse's search hint, fitted
+## to the field's width: UW-28): laid with its bar, it settles. Asked first in the whole room each time, its first pass
+## told one word and its second, the bar's room set aside, the other, each a value it read moving, so it was laid out
+## again on every frame and never stood (the engine's queue ran out at 200% on a phone held upright).
+func _a_plan_that_tells_what_fits_its_room_settles_with_its_bar() -> void:
+	var made := Fixture.new(root)
+	var host := _host(Vector2(600, 300))
+	var fitted: RefCounted = made.ui.local("")
+	var asked := {"times": 0}
+	var plan := func(room: Vector2, _on: Control) -> Dictionary:
+		asked["times"] += 1
+		var now := "whole" if room.x >= 600.0 else "short"
+		# told on a later frame, as a page tells what it fitted, and only where it moved; a hundred times at most, so a plan
+		# that never stands is counted here rather than running the engine's queue out
+		if fitted.read() != now and asked["times"] < TELLS_AT_MOST:
+			fitted.set_value.call_deferred(now)
+		return {"rects": [Rect2(0, 0, room.x, 400)], "types": [0], "size": Vector2(room.x, 400)}
+	made.ui.build(made.ui.planned([made.ui.text("one", Themes.WORDS).named(&"one")], plan, &"Planned"), host)
+	# frames for it to settle
+	for frame: int in 10:
+		await process_frame
+	var settled: int = asked["times"]
+	# twenty more, in which nothing it stands on moves
+	for frame: int in 20:
+		await process_frame
+	_verdict.check(settled < ASKED_SETTLING and asked["times"] == settled and fitted.read() == "short", "400 high in 300, telling what fits its room, it settles with its bar: asked %d times settling, %d after, telling %s" % [settled, asked["times"] - settled, fitted.read()])
+	host.free()
+	made.done()
+
+
+## A page that fits the whole room but would wrap taller beside a bar (290 high in 300, 310 in the 576 beside the bar)
+## shows no bar, however it was come to: after a longer tab shown on it, and after a lower room, as when it is gone to
+## straight (security-fixes on UW-28: the bars a plan carried from its last layout kept a needless bar for good).
+func _one_page_in_one_room_looks_one_way_however_it_was_come_to() -> void:
+	var made := Fixture.new(root)
+	var host := _host(Vector2(600, 300))
+	var tab: RefCounted = made.ui.local("long")
+	var plan := func(room: Vector2, _on: Control) -> Dictionary:
+		var tall := 500.0 if tab.read() == "long" else (290.0 if room.x >= 600.0 else 310.0)
+		return {"rects": [Rect2(0, 0, room.x, tall)], "types": [0], "size": Vector2(room.x, tall)}
+	made.ui.build(made.ui.planned([made.ui.text("one", Themes.WORDS).named(&"one")], plan, &"Planned").grow().named(&"planned"), host)
+	# frames for the long tab to be laid, with its bar
+	for frame: int in 5:
+		await process_frame
+	var planned: Control = made.ui.node_named(&"planned")
+	var one: Control = made.ui.node_named(&"one")
+	var long_bar: bool = planned.bars()[0].visible
+	tab.set_value("short")
+	# frames for the shorter tab to be laid
+	for frame: int in 10:
+		await process_frame
+	var after_tab := [planned.bars()[0].visible, one.size.x]
+	host.size = Vector2(600, 200)
+	# frames for the lower room, with its bar
+	for frame: int in 10:
+		await process_frame
+	host.size = Vector2(600, 300)
+	# frames for the room as it was
+	for frame: int in 10:
+		await process_frame
+	var after_room := [planned.bars()[0].visible, one.size.x]
+	_verdict.check(long_bar and after_tab == [false, 600.0] and after_room == [false, 600.0], "290 high in 300, 310 beside a bar: no bar and the whole width after a longer tab, %s, and after a lower room, %s (the long tab's bar %s)" % [after_tab, after_room, long_bar])
+	host.free()
 	made.done()
 
 
