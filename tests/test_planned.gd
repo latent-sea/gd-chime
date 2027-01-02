@@ -74,6 +74,8 @@ func _init() -> void:
 	await _verdict.states(_a_piece_left_out_is_hidden_its_own_height_is_its_least_and_its_ground_reaches_past_it)
 	await _verdict.states(_a_value_its_plan_read_moving_lays_it_out_again)
 	await _verdict.states(_a_plan_that_tells_what_fits_its_room_settles_with_its_bar)
+	await _verdict.states(_a_plan_taller_in_the_whole_room_than_beside_its_bar_settles_with_it)
+	await _verdict.states(_a_page_whose_own_height_moves_with_what_it_tells_settles)
 	await _verdict.states(_one_page_in_one_room_looks_one_way_however_it_was_come_to)
 	await _verdict.states(_shown_again_with_nothing_moved_its_last_plan_stands)
 	await _verdict.states(_a_window_of_the_same_shape_and_another_size_lays_it_out_again)
@@ -328,6 +330,67 @@ func _a_plan_that_tells_what_fits_its_room_settles_with_its_bar() -> void:
 	for frame: int in 20:
 		await process_frame
 	_verdict.check(settled < ASKED_SETTLING and asked["times"] == settled and fitted.read() == "short", "400 high in 300, telling what fits its room, it settles with its bar: asked %d times settling, %d after, telling %s" % [settled, asked["times"] - settled, fitted.read()])
+	host.free()
+	made.done()
+
+
+## A plan whose own told value makes it taller than the room as laid in the whole room, and fit as laid beside the bar
+## (Battle's bar folded by the room it was told, 1460 wide at 125%: T-1210): it settles, keeping its bar. Given its bar
+## back each time the answer beside it fitted, it was asked in the whole room, told its fold there, was too tall, took
+## the bar, told the other fold, fitted, and went round for ever, until the engine's queue ran out.
+func _a_plan_taller_in_the_whole_room_than_beside_its_bar_settles_with_it() -> void:
+	var made := Fixture.new(root)
+	var host := _host(Vector2(600, 300))
+	var fitted: RefCounted = made.ui.local("whole")
+	var asked := {"times": 0}
+	var plan := func(room: Vector2, _on: Control) -> Dictionary:
+		asked["times"] += 1
+		var now := "whole" if room.x >= 600.0 else "short"
+		# told on a later frame and only where it moved, a hundred times at most, so a plan that never stands is counted
+		if fitted.read() != now and asked["times"] < TELLS_AT_MOST:
+			fitted.set_value.call_deferred(now)
+		# as last told: folded for the whole room it is taller than the room, folded for beside the bar it fits
+		var tall := 400.0 if fitted.read() == "whole" else 290.0
+		return {"rects": [Rect2(0, 0, room.x, tall)], "types": [0], "size": Vector2(room.x, tall)}
+	made.ui.build(made.ui.planned([made.ui.text("one", Themes.WORDS).named(&"one")], plan, &"Planned"), host)
+	# frames for it to settle
+	for frame: int in 10:
+		await process_frame
+	var settled: int = asked["times"]
+	# twenty more, in which nothing it stands on moves
+	for frame: int in 20:
+		await process_frame
+	_verdict.check(settled < ASKED_SETTLING and asked["times"] == settled and fitted.read() == "short", "taller in the whole room than beside its bar, it settles with the bar: asked %d times settling, %d after, telling %s" % [settled, asked["times"] - settled, fitted.read()])
+	host.free()
+	made.done()
+
+
+## A page whose own height moves with what its plan tells, as a bar over it that folds by the room moves it (security-
+## fixes on T-1210): 290 high, in a page 280 high while it tells it was laid in the whole room and 300 while it tells it
+## was laid beside the bar, it settles. Each turn a room of another size, it was asked afresh each time, what it had
+## given back forgotten, and went round for ever.
+func _a_page_whose_own_height_moves_with_what_it_tells_settles() -> void:
+	var made := Fixture.new(root)
+	var host := _host(Vector2(600, 280))
+	var fitted: RefCounted = made.ui.local("whole")
+	var asked := {"times": 0}
+	var plan := func(room: Vector2, _on: Control) -> Dictionary:
+		asked["times"] += 1
+		var now := "whole" if room.x >= 600.0 else "short"
+		# told on a later frame, the page's height with it, and only where it moved: a hundred times at most
+		if fitted.read() != now and asked["times"] < TELLS_AT_MOST:
+			fitted.set_value.call_deferred(now)
+			host.set_deferred(&"size", Vector2(600, 280 if now == "whole" else 300))
+		return {"rects": [Rect2(0, 0, room.x, 290)], "types": [0], "size": Vector2(room.x, 290)}
+	made.ui.build(made.ui.planned([made.ui.text("one", Themes.WORDS).named(&"one")], plan, &"Planned").grow(), host)
+	# frames for it to settle
+	for frame: int in 10:
+		await process_frame
+	var settled: int = asked["times"]
+	# twenty more, in which nothing it stands on moves
+	for frame: int in 20:
+		await process_frame
+	_verdict.check(settled < ASKED_SETTLING and asked["times"] == settled, "its own height moving with what it tells, it settles: asked %d times settling, %d after, telling %s" % [settled, asked["times"] - settled, fitted.read()])
 	host.free()
 	made.done()
 

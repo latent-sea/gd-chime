@@ -56,7 +56,7 @@ var _finger: ScrollFinger
 var _owed := PlannedOwed.new(self)  # its layout put off, its room moved while it is hidden
 var _laid: Dictionary = {}  # what the plan said when it was last asked: rects, types and size
 var _room := Vector2.ZERO  # the room the plan was last asked in, the bars' set aside
-var _aside := Vector2.ZERO  # 1 on an axis whose bar's room the last plan set aside, which the next begins from
+var _aside: Array = PlannedPasses.AFRESH  # the bars the last plan set aside, those given back, its run's rooms: the next begins from
 var _asked_in: Array = []  # its size and its scale on the screen when the plan was last asked
 var _planned_on := -10  # the frame the plan was last asked on
 var _stale := true  # whether what the plan read or the look moved since it was last asked
@@ -181,8 +181,7 @@ func _notification(what: int) -> void:
 	asked_in.append(pieces().map(func(piece: Control) -> Vector2: return piece.get_combined_minimum_size()))
 	# the last plan kept while hidden, on the first layout after being shown again, and scrolled, nothing it stood on having moved
 	if not ((_shown_again or Engine.get_process_frames() in [_shown_on, _scrolled_on] or not is_visible_in_tree()) and not _stale and asked_in == _asked_in):
-		if Engine.get_process_frames() - _planned_on > 2 or _asked_in.slice(0, 3) != asked_in.slice(0, 3):
-			_aside = Vector2.ZERO  # asked afresh, so one page in one room has one answer
+		_aside = PlannedPasses.begun(_aside, Engine.get_process_frames() - _planned_on, asked_in.slice(0, 3))  # afresh in a room new to its run
 		_planned_on = Engine.get_process_frames()
 		var answer: Array = _planned()
 		_laid = answer[0]
